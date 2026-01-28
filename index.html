@@ -8,7 +8,10 @@
 <body>
 
   <div class="main">
-    <textarea id="editor" placeholder="Paste CSV here..."></textarea>
+    <div class="editor-container">
+      <div id="lineNumbers" class="line-numbers"></div>
+      <textarea id="editor" placeholder="Paste CSV here..."></textarea>
+    </div>
 
     <div class="preview">
       <div class="filter-panel">
@@ -27,6 +30,7 @@
     <input id="replaceText" placeholder="Replace">
     <input id="startMarker" placeholder="Start marker (e.g. &lt;!-- start --&gt;)">
     <input id="endMarker" placeholder="End marker (e.g. &lt;!-- end --&gt;)">
+    <span id="lineInfo" class="line-info"></span>
     <button onclick="findNext()">Find</button>
     <button onclick="replaceOne()">Replace</button>
     <button onclick="replaceAll()">Replace All</button>

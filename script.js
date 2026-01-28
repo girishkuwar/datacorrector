@@ -1,17 +1,21 @@
 let lastIndex = 0;
 const editor = document.getElementById("editor");
 const table = document.getElementById("csvTable");
+const lineNumbers = document.getElementById("lineNumbers");
 
 const findText = document.getElementById("findText");
 const replaceText = document.getElementById("replaceText");
 const startMarkerInput = document.getElementById("startMarker");
 const endMarkerInput = document.getElementById("endMarker");
+const lineInfo = document.getElementById("lineInfo");
 
 editor.addEventListener("input", renderCSV);
+editor.addEventListener("scroll", syncLineNumbers);
 const toast = document.getElementById("toast");
 let toastTimer;
 
 let csvData = [];
+let lastFoundIndex = -1; // Store the last found position
 let filteredData = [];
 let filters = {}; // { columnIndex: value }
 let draggedRow = null;
@@ -123,6 +127,46 @@ function renderCSV() {
   parseCSV();
   updateFilterControls();
   applyFilters();
+  updateLineNumbers();
+}
+
+function updateLineNumbers() {
+  const lines = editor.value.split("\n");
+  lineNumbers.innerHTML = "";
+  
+  lines.forEach((line, index) => {
+    const span = document.createElement("span");
+    span.textContent = (index + 1);
+    span.dataset.lineNumber = index + 1;
+    span.onclick = () => goToLine(index);
+    lineNumbers.appendChild(span);
+  });
+}
+
+function syncLineNumbers() {
+  // Sync scrolling between editor and line numbers
+  lineNumbers.scrollTop = editor.scrollTop;
+}
+
+function goToLine(lineIndex) {
+  const lines = editor.value.split("\n");
+  let charIndex = 0;
+  
+  for (let i = 0; i < lineIndex; i++) {
+    charIndex += lines[i].length + 1; // +1 for newline
+  }
+  
+  editor.focus();
+  editor.setSelectionRange(charIndex, charIndex + lines[lineIndex].length);
+  
+  scrollEditorToLine(lineIndex);
+  highlightTableRow(lineIndex, "");
+  
+  // Highlight the line number
+  document.querySelectorAll(".line-numbers span").forEach(span => {
+    span.classList.remove("active");
+  });
+  document.querySelector(`[data-line-number="${lineIndex + 1}"]`).classList.add("active");
 }
 
 function renderTable() {
@@ -286,9 +330,79 @@ function findNext() {
     editor.focus();
     editor.setSelectionRange(index, index + find.length);
     lastIndex = index + find.length;
+    lastFoundIndex = index; // Store the found index
+    
+    // Find the line number and position in table
+    const beforeText = editor.value.substring(0, index);
+    const lineNumber = beforeText.split("\n").length - 1;
+    const lineStartIndex = editor.value.lastIndexOf("\n", index) + 1;
+    const colNumber = index - lineStartIndex;
+    
+    // Display line and column info (clickable)
+    lineInfo.textContent = `Line: ${lineNumber + 1}, Col: ${colNumber + 1}`;
+    lineInfo.style.cursor = "pointer";
+    lineInfo.onclick = () => goToFoundPosition();
+    
+    // Scroll editor to show the found text
+    scrollEditorToLine(lineNumber);
+    
+    // Highlight the cell in the table
+    highlightTableRow(lineNumber, find);
   } else {
     lastIndex = 0;
-    alert("No more matches");
+    lastFoundIndex = -1;
+    lineInfo.textContent = "";
+    lineInfo.style.cursor = "default";
+    lineInfo.onclick = null;
+    showToast("No more matches");
+  }
+}
+
+function goToFoundPosition() {
+  if (lastFoundIndex === -1) return;
+  
+  editor.focus();
+  editor.setSelectionRange(lastFoundIndex, lastFoundIndex + findText.value.length);
+  
+  const beforeText = editor.value.substring(0, lastFoundIndex);
+  const lineNumber = beforeText.split("\n").length - 1;
+  
+  scrollEditorToLine(lineNumber);
+  highlightTableRow(lineNumber, findText.value);
+}
+
+function scrollEditorToLine(lineNumber) {
+  // Calculate line height in textarea
+  const lines = editor.value.split("\n");
+  const lineHeight = parseInt(window.getComputedStyle(editor).lineHeight);
+  
+  // Calculate scroll position
+  const scrollPosition = lineNumber * lineHeight;
+  
+  // Scroll with a small offset to center the line
+  editor.scrollTop = Math.max(0, scrollPosition - editor.clientHeight / 3);
+}
+
+function highlightTableRow(lineNumber, searchText) {
+  // Remove previous highlights
+  document.querySelectorAll("td.found, th.found").forEach(cell => {
+    cell.classList.remove("found");
+  });
+
+  // Find and highlight the matching cell in the table
+  const rows = table.querySelectorAll("tr");
+  if (lineNumber < rows.length) {
+    const row = rows[lineNumber];
+    const cells = row.querySelectorAll("td, th");
+    
+    cells.forEach(cell => {
+      if (cell.textContent.includes(searchText)) {
+        cell.classList.add("found");
+        
+        // Scroll the cell into view
+        cell.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      }
+    });
   }
 }
 
