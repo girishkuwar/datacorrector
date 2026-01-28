@@ -1,0 +1,174 @@
+const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
+const path = require('path');
+const fs = require('fs');
+
+let mainWindow;
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1400,
+    height: 900,
+    minWidth: 800,
+    minHeight: 600,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      nodeIntegration: false,
+      contextIsolation: true,
+      enableRemoteModule: false
+    }
+  });
+
+  const startUrl = `file://${path.join(__dirname, 'index.html')}`;
+  mainWindow.loadFile(path.join(__dirname, 'index.html'));
+
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+}
+
+app.on('ready', () => {
+  createWindow();
+  createMenu();
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
+
+app.on('activate', () => {
+  if (mainWindow === null) {
+    createWindow();
+  }
+});
+
+function createMenu() {
+  const template = [
+    {
+      label: 'File',
+      submenu: [
+        {
+          label: 'Open CSV File',
+          accelerator: 'CmdOrCtrl+O',
+          click: async () => {
+            const result = await dialog.showOpenDialog(mainWindow, {
+              properties: ['openFile'],
+              filters: [
+                { name: 'CSV Files', extensions: ['csv'] },
+                { name: 'All Files', extensions: ['*'] }
+              ]
+            });
+            if (!result.canceled) {
+              mainWindow.webContents.send('file:opened', result.filePaths[0]);
+            }
+          }
+        },
+        {
+          label: 'Save CSV File',
+          accelerator: 'CmdOrCtrl+S',
+          click: async () => {
+            mainWindow.webContents.send('file:save');
+          }
+        },
+        {
+          label: 'Save As',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: async () => {
+            mainWindow.webContents.send('file:saveAs');
+          }
+        },
+        { type: 'separator' },
+        {
+          label: 'Exit',
+          accelerator: 'CmdOrCtrl+Q',
+          click: () => {
+            app.quit();
+          }
+        }
+      ]
+    },
+    {
+      label: 'Edit',
+      submenu: [
+        { role: 'undo' },
+        { role: 'redo' },
+        { type: 'separator' },
+        { role: 'cut' },
+        { role: 'copy' },
+        { role: 'paste' }
+      ]
+    },
+    {
+      label: 'View',
+      submenu: [
+        { role: 'reload' },
+        { role: 'forceReload' },
+        { role: 'toggleDevTools' }
+      ]
+    }
+  ];
+
+  const menu = Menu.buildFromTemplate(template);
+  Menu.setApplicationMenu(menu);
+}
+
+// IPC Handlers for file operations
+let currentFilePath = null;
+
+ipcMain.handle('dialog:openFile', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    filters: [
+      { name: 'CSV Files', extensions: ['csv'] },
+      { name: 'All Files', extensions: ['*'] }
+    ]
+  });
+  
+  if (!result.canceled) {
+    const filePath = result.filePaths[0];
+    const content = fs.readFileSync(filePath, 'utf-8');
+    currentFilePath = filePath;
+    return { success: true, content, filePath };
+  }
+  return { success: false };
+});
+
+ipcMain.handle('dialog:saveFile', async (event, content) => {
+  if (currentFilePath) {
+    fs.writeFileSync(currentFilePath, content, 'utf-8');
+    return { success: true, filePath: currentFilePath };
+  } else {
+    const result = await dialog.showSaveDialog(mainWindow, {
+      filters: [
+        { name: 'CSV Files', extensions: ['csv'] },
+        { name: 'All Files', extensions: ['*'] }
+      ],
+      defaultPath: 'data.csv'
+    });
+    
+    if (!result.canceled) {
+      currentFilePath = result.filePath;
+      fs.writeFileSync(currentFilePath, content, 'utf-8');
+      return { success: true, filePath: currentFilePath };
+    }
+    return { success: false };
+  }
+});
+
+ipcMain.handle('dialog:saveFileAs', async (event, content) => {
+  const result = await dialog.showSaveDialog(mainWindow, {
+    filters: [
+      { name: 'CSV Files', extensions: ['csv'] },
+      { name: 'All Files', extensions: ['*'] }
+    ],
+    defaultPath: 'data.csv'
+  });
+  
+  if (!result.canceled) {
+    currentFilePath = result.filePath;
+    fs.writeFileSync(currentFilePath, content, 'utf-8');
+    return { success: true, filePath: currentFilePath };
+  }
+  return { success: false };
+});

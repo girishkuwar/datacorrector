@@ -7,6 +7,13 @@
 </head>
 <body>
 
+  <div class="toolbar">
+    <button onclick="openFile()" title="Open CSV file (Ctrl+O)">📂 Open</button>
+    <button onclick="saveFile()" title="Save CSV file (Ctrl+S)">💾 Save</button>
+    <button onclick="saveFileAs()" title="Save As (Ctrl+Shift+S)">💾 Save As</button>
+    <span id="fileName" class="file-name">Unsaved File</span>
+  </div>
+
   <div class="main">
     <div class="editor-container">
       <div id="lineNumbers" class="line-numbers"></div>

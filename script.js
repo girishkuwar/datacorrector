@@ -2,6 +2,7 @@ let lastIndex = 0;
 const editor = document.getElementById("editor");
 const table = document.getElementById("csvTable");
 const lineNumbers = document.getElementById("lineNumbers");
+const fileNameSpan = document.getElementById("fileName");
 
 const findText = document.getElementById("findText");
 const replaceText = document.getElementById("replaceText");
@@ -22,6 +23,22 @@ let draggedRow = null;
 let draggedCell = null;
 let draggedColIndex = null;
 let draggedRowIndex = null;
+let currentFilePath = null; // Track current file path
+
+// Listen for file menu events
+if (window.electronAPI) {
+  window.electronAPI.onFileSave(() => {
+    saveFile();
+  });
+  
+  window.electronAPI.onFileSaveAs(() => {
+    saveFileAs();
+  });
+  
+  window.electronAPI.onFileOpened((filePath) => {
+    loadFile(filePath);
+  });
+}
 
 function showToast(message = "Copied to clipboard") {
   toast.textContent = message;
@@ -466,4 +483,67 @@ function replaceBetweenMarkers() {
 
   editor.value = result;
   renderCSV();
+}
+/* File Operations */
+
+async function openFile() {
+  if (!window.electronAPI) {
+    showToast("File operations only available in Electron app");
+    return;
+  }
+  
+  const result = await window.electronAPI.openFile();
+  if (result.success) {
+    editor.value = result.content;
+    currentFilePath = result.filePath;
+    updateFileName(result.filePath);
+    renderCSV();
+    showToast("File opened successfully");
+  }
+}
+
+async function saveFile() {
+  if (!window.electronAPI) {
+    showToast("File operations only available in Electron app");
+    return;
+  }
+  
+  const result = await window.electronAPI.saveFile(editor.value);
+  if (result.success) {
+    currentFilePath = result.filePath;
+    updateFileName(result.filePath);
+    showToast("File saved successfully");
+  } else {
+    showToast("Save cancelled");
+  }
+}
+
+async function saveFileAs() {
+  if (!window.electronAPI) {
+    showToast("File operations only available in Electron app");
+    return;
+  }
+  
+  const result = await window.electronAPI.saveFileAs(editor.value);
+  if (result.success) {
+    currentFilePath = result.filePath;
+    updateFileName(result.filePath);
+    showToast("File saved successfully");
+  } else {
+    showToast("Save cancelled");
+  }
+}
+
+function loadFile(filePath) {
+  // This would be called when file is opened via menu
+  // The Electron process will trigger this through IPC
+}
+
+function updateFileName(filePath) {
+  if (filePath) {
+    const fileName = filePath.split('\\').pop() || filePath.split('/').pop();
+    fileNameSpan.textContent = `📄 ${fileName}`;
+  } else {
+    fileNameSpan.textContent = "Unsaved File";
+  }
 }
