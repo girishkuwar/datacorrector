@@ -12,6 +12,7 @@ const lineInfo = document.getElementById("lineInfo");
 
 editor.addEventListener("input", renderCSV);
 editor.addEventListener("scroll", syncLineNumbers);
+editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
 let toastTimer;
 
@@ -35,10 +36,64 @@ if (window.electronAPI) {
     saveFileAs();
   });
   
-  window.electronAPI.onFileOpened((filePath) => {
-    loadFile(filePath);
+  window.electronAPI.onFileOpened((filePath, content) => {
+    if (content) {
+      editor.value = content;
+      currentFilePath = filePath;
+      updateFileName(filePath);
+      renderCSV();
+      showToast("File opened successfully");
+    }
+  });
+  
+  // Listen for zoom events
+  window.electronAPI.onZoomIn(() => {
+    zoomIn();
+  });
+  
+  window.electronAPI.onZoomOut(() => {
+    zoomOut();
+  });
+  
+  window.electronAPI.onZoomReset(() => {
+    zoomReset();
   });
 }
+
+// Zoom state
+let currentZoom = 100;
+
+function zoomIn() {
+  currentZoom = Math.min(currentZoom + 10, 200);
+  applyZoom();
+}
+
+function zoomOut() {
+  currentZoom = Math.max(currentZoom - 10, 50);
+  applyZoom();
+}
+
+function zoomReset() {
+  currentZoom = 100;
+  applyZoom();
+}
+
+function applyZoom() {
+  // Use CSS zoom property for proper scaling without affecting scrolling
+  document.documentElement.style.zoom = `${currentZoom}%`;
+  localStorage.setItem('appZoom', currentZoom);
+}
+
+function restoreZoom() {
+  const savedZoom = localStorage.getItem('appZoom');
+  if (savedZoom) {
+    currentZoom = parseInt(savedZoom);
+    document.documentElement.style.zoom = `${currentZoom}%`;
+  }
+}
+
+// Restore zoom on load
+window.addEventListener('load', restoreZoom);
 
 function showToast(message = "Copied to clipboard") {
   toast.textContent = message;
@@ -51,7 +106,8 @@ function showToast(message = "Copied to clipboard") {
 }
 
 function parseCSV() {
-  const lines = editor.value.trim().split("\n");
+  // Don't trim - preserve exact line structure
+  const lines = editor.value.split("\n");
   csvData = lines.map(line => line.split(",").map(cell => cell.trim()));
   return csvData;
 }
@@ -167,8 +223,13 @@ function syncLineNumbers() {
 
 function goToLine(lineIndex) {
   const lines = editor.value.split("\n");
+  
+  // Validate line index
+  if (lineIndex < 0 || lineIndex >= lines.length) return;
+  
   let charIndex = 0;
   
+  // Calculate character position at start of line
   for (let i = 0; i < lineIndex; i++) {
     charIndex += lines[i].length + 1; // +1 for newline
   }
@@ -176,14 +237,20 @@ function goToLine(lineIndex) {
   editor.focus();
   editor.setSelectionRange(charIndex, charIndex + lines[lineIndex].length);
   
+  // Scroll to line
   scrollEditorToLine(lineIndex);
+  
+  // Highlight in table
   highlightTableRow(lineIndex, "");
   
-  // Highlight the line number
+  // Update visual indicator on line numbers
   document.querySelectorAll(".line-numbers span").forEach(span => {
     span.classList.remove("active");
   });
-  document.querySelector(`[data-line-number="${lineIndex + 1}"]`).classList.add("active");
+  const targetSpan = document.querySelector(`[data-line-number="${lineIndex + 1}"]`);
+  if (targetSpan) {
+    targetSpan.classList.add("active");
+  }
 }
 
 function renderTable() {
@@ -389,15 +456,36 @@ function goToFoundPosition() {
 }
 
 function scrollEditorToLine(lineNumber) {
-  // Calculate line height in textarea
+  // Calculate the character position at the start of the line
   const lines = editor.value.split("\n");
+  let charPosition = 0;
+  
+  for (let i = 0; i < lineNumber; i++) {
+    charPosition += lines[i].length + 1; // +1 for newline character
+  }
+  
+  // Create a temporary span to measure the scroll position
+  const tempDiv = document.createElement('div');
+  tempDiv.style.visibility = 'hidden';
+  tempDiv.style.position = 'absolute';
+  tempDiv.style.whiteSpace = 'pre';
+  tempDiv.style.fontFamily = window.getComputedStyle(editor).fontFamily;
+  tempDiv.style.fontSize = window.getComputedStyle(editor).fontSize;
+  tempDiv.style.lineHeight = window.getComputedStyle(editor).lineHeight;
+  tempDiv.style.width = window.getComputedStyle(editor).width;
+  
+  // Get text up to the target line
+  const textUpToLine = editor.value.substring(0, charPosition);
+  tempDiv.textContent = textUpToLine;
+  document.body.appendChild(tempDiv);
+  
+  // Get the scroll height needed
+  const scrollHeight = tempDiv.offsetHeight;
+  document.body.removeChild(tempDiv);
+  
+  // Scroll with offset to center the line
   const lineHeight = parseInt(window.getComputedStyle(editor).lineHeight);
-  
-  // Calculate scroll position
-  const scrollPosition = lineNumber * lineHeight;
-  
-  // Scroll with a small offset to center the line
-  editor.scrollTop = Math.max(0, scrollPosition - editor.clientHeight / 3);
+  editor.scrollTop = Math.max(0, scrollHeight - editor.clientHeight / 3);
 }
 
 function highlightTableRow(lineNumber, searchText) {
@@ -408,18 +496,36 @@ function highlightTableRow(lineNumber, searchText) {
 
   // Find and highlight the matching cell in the table
   const rows = table.querySelectorAll("tr");
-  if (lineNumber < rows.length) {
+  if (lineNumber >= 0 && lineNumber < rows.length) {
     const row = rows[lineNumber];
+    
+    if (!row) return;
+    
     const cells = row.querySelectorAll("td, th");
     
-    cells.forEach(cell => {
-      if (cell.textContent.includes(searchText)) {
+    if (searchText === "") {
+      // If no search text, just highlight the entire row
+      cells.forEach(cell => {
         cell.classList.add("found");
-        
-        // Scroll the cell into view
-        cell.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      });
+      
+      // Scroll row into view
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
+    } else {
+      // Highlight cells that contain the search text
+      let foundAny = false;
+      cells.forEach(cell => {
+        if (cell.textContent.includes(searchText)) {
+          cell.classList.add("found");
+          foundAny = true;
+        }
+      });
+      
+      if (foundAny) {
+        // Scroll to the first found cell
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-    });
+    }
   }
 }
 

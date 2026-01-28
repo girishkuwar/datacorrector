@@ -10,43 +10,6 @@ body {
   flex-direction: column;
 }
 
-.toolbar {
-  background: #2c3e50;
-  color: white;
-  padding: 10px 15px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  border-bottom: 1px solid #34495e;
-}
-
-.toolbar button {
-  background: #3498db;
-  color: white;
-  border: none;
-  padding: 8px 14px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 500;
-  transition: background 0.2s;
-}
-
-.toolbar button:hover {
-  background: #2980b9;
-}
-
-.toolbar button:active {
-  background: #1f618d;
-}
-
-.file-name {
-  margin-left: auto;
-  font-size: 13px;
-  color: #bdc3c7;
-  font-style: italic;
-}
-
 .main {
   display: flex;
   flex: 1;

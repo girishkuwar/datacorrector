@@ -24,6 +24,19 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   
   onFileOpened: (callback) => {
-    ipcRenderer.on('file:opened', (event, filePath) => callback(filePath));
+    ipcRenderer.on('file:loaded', (event, data) => callback(data.filePath, data.content));
+  },
+  
+  // Zoom functionality
+  onZoomIn: (callback) => {
+    ipcRenderer.on('zoom:in', callback);
+  },
+  
+  onZoomOut: (callback) => {
+    ipcRenderer.on('zoom:out', callback);
+  },
+  
+  onZoomReset: (callback) => {
+    ipcRenderer.on('zoom:reset', callback);
   }
 });

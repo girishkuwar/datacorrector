@@ -59,8 +59,11 @@ function createMenu() {
                 { name: 'All Files', extensions: ['*'] }
               ]
             });
-            if (!result.canceled) {
-              mainWindow.webContents.send('file:opened', result.filePaths[0]);
+            if (!result.canceled && result.filePaths.length > 0) {
+              const filePath = result.filePaths[0];
+              const content = fs.readFileSync(filePath, 'utf-8');
+              currentFilePath = filePath;
+              mainWindow.webContents.send('file:loaded', { content, filePath });
             }
           }
         },
@@ -104,7 +107,29 @@ function createMenu() {
       submenu: [
         { role: 'reload' },
         { role: 'forceReload' },
-        { role: 'toggleDevTools' }
+        { role: 'toggleDevTools' },
+        { type: 'separator' },
+        {
+          label: 'Zoom In',
+          accelerator: 'CmdOrCtrl+Plus',
+          click: () => {
+            mainWindow.webContents.send('zoom:in');
+          }
+        },
+        {
+          label: 'Zoom Out',
+          accelerator: 'CmdOrCtrl+-',
+          click: () => {
+            mainWindow.webContents.send('zoom:out');
+          }
+        },
+        {
+          label: 'Reset Zoom',
+          accelerator: 'CmdOrCtrl+0',
+          click: () => {
+            mainWindow.webContents.send('zoom:reset');
+          }
+        }
       ]
     }
   ];
