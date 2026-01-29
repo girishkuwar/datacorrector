@@ -8,11 +8,38 @@ const findText = document.getElementById("findText");
 const replaceText = document.getElementById("replaceText");
 const startMarkerInput = document.getElementById("startMarker");
 const endMarkerInput = document.getElementById("endMarker");
+
+// Modern find bar elements
+const modernFindBar = document.getElementById("modernFindBar");
+const modernFindInput = document.getElementById("modernFindInput");
+const findCounter = document.getElementById("findCounter");
+
+// Modern find state
+let modernFindMatches = [];
+let modernFindCurrentIndex = -1;
 const lineInfo = document.getElementById("lineInfo");
 
 // Auto-refresh state
 let autoRefreshEnabled = false;
 const autoRefreshToggle = document.getElementById("autoRefreshToggle");
+
+// Modern find bar event listeners
+modernFindInput.addEventListener("input", updateModernFind);
+modernFindInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.shiftKey ? findPrevious() : findNext2();
+  } else if (e.key === "Escape") {
+    closeFindBar();
+  }
+});
+
+// Keyboard shortcut for find
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "f") {
+    e.preventDefault();
+    openModernFind();
+  }
+});
 
 // Removed auto-refresh on input - now using manual refresh button
 // editor.addEventListener("input", renderCSV);
@@ -80,6 +107,14 @@ if (window.electronAPI) {
 
   window.electronAPI.onEditRemoveExtraSpaces(() => {
     removeExtraSpaces();
+  });
+
+  window.electronAPI.onFindNative(() => {
+    openNativeFind();
+  });
+
+  window.electronAPI.onFindAdvanced(() => {
+    openAdvancedFind();
   });
 }
 
@@ -443,7 +478,7 @@ function findNext() {
       lastIndex = index + find.length;
       lastFoundIndex = index; // Store the found index
       
-      // Find the line number and position in table
+      // Find the line number and position
       const beforeText = editor.value.substring(0, index);
       const lineNumber = beforeText.split("\n").length - 1;
       const lineStartIndex = editor.value.lastIndexOf("\n", index) + 1;
@@ -456,9 +491,6 @@ function findNext() {
       
       // Scroll editor to show the found text
       scrollEditorToLine(lineNumber);
-      
-      // Highlight the cell in the table
-      highlightTableRow(lineNumber, find);
     } else {
       lastIndex = 0;
       lastFoundIndex = -1;
@@ -482,7 +514,6 @@ function goToFoundPosition() {
   const lineNumber = beforeText.split("\n").length - 1;
   
   scrollEditorToLine(lineNumber);
-  highlightTableRow(lineNumber, findText.value);
 }
 
 function scrollEditorToLine(lineNumber) {
@@ -746,4 +777,88 @@ function toggleAutoRefresh() {
     editor.removeEventListener("input", renderCSV);
     showToast("Auto-refresh disabled");
   }
+}
+
+function openNativeFind() {
+  // Focus on textarea and use browser's native find
+  // First focus on the editor
+  editor.focus();
+  // Use the keyboard shortcut to open browser find
+  // The browser will now search only in the focused textarea element
+}
+
+function openAdvancedFind() {
+  // Focus on find input in the advanced find bar
+  document.getElementById("findText").focus();
+  document.getElementById("findText").select();
+}
+
+// Modern Find Bar Functions
+function openModernFind() {
+  modernFindBar.classList.add("show");
+  modernFindInput.focus();
+  modernFindInput.select();
+}
+
+function closeFindBar() {
+  modernFindBar.classList.remove("show");
+  modernFindMatches = [];
+  modernFindCurrentIndex = -1;
+  findCounter.textContent = "0/0";
+  editor.focus();
+}
+
+function updateModernFind() {
+  const searchText = modernFindInput.value;
+  modernFindMatches = [];
+  modernFindCurrentIndex = -1;
+
+  if (searchText.length === 0) {
+    findCounter.textContent = "0/0";
+    return;
+  }
+
+  const text = editor.value;
+  const regex = new RegExp(searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+  let match;
+
+  while ((match = regex.exec(text)) !== null) {
+    modernFindMatches.push({
+      start: match.index,
+      end: match.index + searchText.length
+    });
+  }
+
+  if (modernFindMatches.length > 0) {
+    modernFindCurrentIndex = 0;
+    selectMatch(0);
+    findCounter.textContent = `1/${modernFindMatches.length}`;
+  } else {
+    findCounter.textContent = "0/0";
+  }
+}
+
+function findNext2() {
+  if (modernFindMatches.length === 0) return;
+  modernFindCurrentIndex = (modernFindCurrentIndex + 1) % modernFindMatches.length;
+  selectMatch(modernFindCurrentIndex);
+  findCounter.textContent = `${modernFindCurrentIndex + 1}/${modernFindMatches.length}`;
+}
+
+function findPrevious() {
+  if (modernFindMatches.length === 0) return;
+  modernFindCurrentIndex = (modernFindCurrentIndex - 1 + modernFindMatches.length) % modernFindMatches.length;
+  selectMatch(modernFindCurrentIndex);
+  findCounter.textContent = `${modernFindCurrentIndex + 1}/${modernFindMatches.length}`;
+}
+
+function selectMatch(index) {
+  const match = modernFindMatches[index];
+  editor.focus();
+  editor.setSelectionRange(match.start, match.end);
+  
+  // Scroll to match
+  const beforeText = editor.value.substring(0, match.start);
+  const lineNumber = beforeText.split("\n").length - 1;
+  scrollEditorToLine(lineNumber);
 }

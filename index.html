@@ -32,13 +32,26 @@
     </div>
   </div>
 
+  <!-- Modern Find Bar -->
+  <div id="modernFindBar" class="modern-find-bar">
+    <input id="modernFindInput" class="find-input" placeholder="Find in editor..." spellcheck="false">
+    <div class="find-info">
+      <span id="findCounter">0/0</span>
+    </div>
+    <div class="find-nav-buttons">
+      <button id="findPrevBtn" class="find-nav-btn" title="Previous match" onclick="findPrevious()">⬆</button>
+      <button id="findNextBtn" class="find-nav-btn" title="Next match" onclick="findNext2()">⬇</button>
+    </div>
+    <button id="closeFindBtn" class="find-close-btn" onclick="closeFindBar()" title="Close (Esc)">✕</button>
+  </div>
+
   <div class="find-bar">
     <div class="find-group">
       <input id="findText" placeholder="Find">
-      <input id="replaceText" placeholder="Replace">
       <button onclick="findNext()">Find</button>
-      <button onclick="replaceOne()">Replace</button>
+      <input id="replaceText" placeholder="Replace">
       <button onclick="replaceAll()">Replace All</button>
+      <button onclick="replaceOne()">Replace</button>
     </div>
     <div class="marker-group">
       <input id="startMarker" class="marker-input" placeholder="Start marker">

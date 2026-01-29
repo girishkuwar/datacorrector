@@ -102,6 +102,21 @@ function createMenu() {
         { role: 'paste' },
         { type: 'separator' },
         {
+          label: 'Find (Browser Find)',
+          accelerator: 'CmdOrCtrl+F',
+          click: () => {
+            mainWindow.webContents.send('find:native');
+          }
+        },
+        {
+          label: 'Find & Replace (Advanced)',
+          accelerator: 'CmdOrCtrl+H',
+          click: () => {
+            mainWindow.webContents.send('find:advanced');
+          }
+        },
+        { type: 'separator' },
+        {
           label: 'Replace Spaces with Commas',
           accelerator: 'CmdOrCtrl+Shift+R',
           click: () => {

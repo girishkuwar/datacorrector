@@ -47,5 +47,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   onEditRemoveExtraSpaces: (callback) => {
     ipcRenderer.on('edit:removeExtraSpaces', callback);
+  },
+
+  onFindNative: (callback) => {
+    ipcRenderer.on('find:native', callback);
+  },
+
+  onFindAdvanced: (callback) => {
+    ipcRenderer.on('find:advanced', callback);
   }
 });
