@@ -17,7 +17,10 @@
       <div class="filter-panel">
         <div class="filter-header">
           <h3>Filter by Column</h3>
-          <button id="clearFilters" onclick="clearAllFilters()">Clear All</button>
+          <div class="filter-buttons">
+            <button id="refreshBtn" onclick="renderCSV()" class="refresh-button">⟳ Refresh</button>
+            <button id="clearFilters" onclick="clearAllFilters()">Clear All</button>
+          </div>
         </div>
         <div id="filterControls" class="filter-controls"></div>
       </div>

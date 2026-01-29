@@ -23,6 +23,12 @@ body {
   border-right: 1px solid #ccc;
 }
 
+.editor-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
 .line-numbers {
   width: 50px;
   background: #f5f5f5;
@@ -67,6 +73,7 @@ body {
   font-family: 'Courier New', monospace;
   background: white;
 }
+
 #toast {
   position: fixed;
   bottom: 80px;
@@ -208,6 +215,11 @@ tr:nth-child(even) {
   font-weight: 600;
 }
 
+.filter-buttons {
+  display: flex;
+  gap: 8px;
+}
+
 .filter-header button {
   padding: 5px 10px;
   font-size: 12px;
@@ -216,6 +228,14 @@ tr:nth-child(even) {
   border: none;
   border-radius: 3px;
   cursor: pointer;
+}
+
+.filter-header #refreshBtn {
+  background: #28a745;
+}
+
+.filter-header #refreshBtn:hover {
+  background: #218838;
 }
 
 .filter-controls {

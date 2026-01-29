@@ -10,7 +10,8 @@ const startMarkerInput = document.getElementById("startMarker");
 const endMarkerInput = document.getElementById("endMarker");
 const lineInfo = document.getElementById("lineInfo");
 
-editor.addEventListener("input", renderCSV);
+// Removed auto-refresh on input - now using manual refresh button
+// editor.addEventListener("input", renderCSV);
 editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
