@@ -18,6 +18,10 @@
         <div class="filter-header">
           <h3>Filter by Column</h3>
           <div class="filter-buttons">
+            <label class="auto-refresh-toggle">
+              <input type="checkbox" id="autoRefreshToggle" onchange="toggleAutoRefresh()">
+              <span class="toggle-label">Auto Refresh</span>
+            </label>
             <button id="refreshBtn" onclick="renderCSV()" class="refresh-button">⟳ Refresh</button>
             <button id="clearFilters" onclick="clearAllFilters()">Clear All</button>
           </div>
@@ -29,15 +33,19 @@
   </div>
 
   <div class="find-bar">
-    <input id="findText" placeholder="Find">
-    <input id="replaceText" placeholder="Replace">
-    <input id="startMarker" placeholder="Start marker (e.g. &lt;!-- start --&gt;)">
-    <input id="endMarker" placeholder="End marker (e.g. &lt;!-- end --&gt;)">
+    <div class="find-group">
+      <input id="findText" placeholder="Find">
+      <input id="replaceText" placeholder="Replace">
+      <button onclick="findNext()">Find</button>
+      <button onclick="replaceOne()">Replace</button>
+      <button onclick="replaceAll()">Replace All</button>
+    </div>
+    <div class="marker-group">
+      <input id="startMarker" class="marker-input" placeholder="Start marker">
+      <input id="endMarker" class="marker-input" placeholder="End marker">
+      <button onclick="replaceBetweenMarkers()">Replace Between Markers</button>
+    </div>
     <span id="lineInfo" class="line-info"></span>
-    <button onclick="findNext()">Find</button>
-    <button onclick="replaceOne()">Replace</button>
-    <button onclick="replaceAll()">Replace All</button>
-    <button onclick="replaceBetweenMarkers()">Replace Between Markers</button>
     <div id="loadingIndicator" class="loading-indicator">
       <span class="spinner"></span> Processing...
     </div>

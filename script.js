@@ -10,8 +10,13 @@ const startMarkerInput = document.getElementById("startMarker");
 const endMarkerInput = document.getElementById("endMarker");
 const lineInfo = document.getElementById("lineInfo");
 
+// Auto-refresh state
+let autoRefreshEnabled = false;
+const autoRefreshToggle = document.getElementById("autoRefreshToggle");
+
 // Removed auto-refresh on input - now using manual refresh button
 // editor.addEventListener("input", renderCSV);
+editor.addEventListener("input", updateLineNumbers);
 editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
@@ -67,6 +72,14 @@ if (window.electronAPI) {
   
   window.electronAPI.onZoomReset(() => {
     zoomReset();
+  });
+
+  window.electronAPI.onEditReplaceSpaces(() => {
+    replaceSpacesWithCommas();
+  });
+
+  window.electronAPI.onEditRemoveExtraSpaces(() => {
+    removeExtraSpaces();
   });
 }
 
@@ -694,5 +707,43 @@ function updateFileName(filePath) {
     fileNameSpan.textContent = `📄 ${fileName}`;
   } else {
     fileNameSpan.textContent = "Unsaved File";
+  }
+}
+
+function replaceSpacesWithCommas() {
+  const text = editor.value;
+  // Replace one or more spaces between non-space characters with comma and space
+  // This handles: single space, double space, triple space all becoming: , (comma+space)
+  // Line breaks are preserved since they're not matched by the pattern
+  const result = text.replace(/(\S) +(\S)/g, '$1, $2');
+  editor.value = result;
+  updateLineNumbers();
+  showToast("Spaces replaced with commas");
+}
+
+function removeExtraSpaces() {
+  const lines = editor.value.split('\n');
+  // Process each line: trim leading/trailing spaces and replace multiple spaces with single space
+  const result = lines.map(line => {
+    // Trim leading and trailing spaces, then replace multiple spaces with single space
+    return line.trim().replace(/ +/g, ' ');
+  }).join('\n');
+  
+  editor.value = result;
+  updateLineNumbers();
+  showToast("Extra spaces removed");
+}
+
+function toggleAutoRefresh() {
+  autoRefreshEnabled = autoRefreshToggle.checked;
+  
+  if (autoRefreshEnabled) {
+    // Enable auto-refresh
+    editor.addEventListener("input", renderCSV);
+    showToast("Auto-refresh enabled");
+  } else {
+    // Disable auto-refresh
+    editor.removeEventListener("input", renderCSV);
+    showToast("Auto-refresh disabled");
   }
 }

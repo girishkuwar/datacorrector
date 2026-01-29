@@ -99,7 +99,22 @@ function createMenu() {
         { type: 'separator' },
         { role: 'cut' },
         { role: 'copy' },
-        { role: 'paste' }
+        { role: 'paste' },
+        { type: 'separator' },
+        {
+          label: 'Replace Spaces with Commas',
+          accelerator: 'CmdOrCtrl+Shift+R',
+          click: () => {
+            mainWindow.webContents.send('edit:replaceSpaces');
+          }
+        },
+        {
+          label: 'Remove Extra Spaces',
+          accelerator: 'CmdOrCtrl+Shift+E',
+          click: () => {
+            mainWindow.webContents.send('edit:removeExtraSpaces');
+          }
+        }
       ]
     },
     {

@@ -38,5 +38,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   
   onZoomReset: (callback) => {
     ipcRenderer.on('zoom:reset', callback);
+  },
+
+  // Edit operations
+  onEditReplaceSpaces: (callback) => {
+    ipcRenderer.on('edit:replaceSpaces', callback);
+  },
+
+  onEditRemoveExtraSpaces: (callback) => {
+    ipcRenderer.on('edit:removeExtraSpaces', callback);
   }
 });
