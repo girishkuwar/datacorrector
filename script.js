@@ -14,7 +14,16 @@ editor.addEventListener("input", renderCSV);
 editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
+const loadingIndicator = document.getElementById("loadingIndicator");
 let toastTimer;
+
+function showLoading() {
+  loadingIndicator.classList.add("show");
+}
+
+function hideLoading() {
+  loadingIndicator.classList.remove("show");
+}
 
 let csvData = [];
 let lastFoundIndex = -1; // Store the last found position
@@ -407,39 +416,46 @@ function unescapeString(str) {
 function findNext() {
   let find = findText.value;
   if (!find) return;
-  find = unescapeString(find);
+  
+  showLoading();
+  
+  setTimeout(() => {
+    find = unescapeString(find);
 
-  const index = editor.value.indexOf(find, lastIndex);
-  if (index !== -1) {
-    editor.focus();
-    editor.setSelectionRange(index, index + find.length);
-    lastIndex = index + find.length;
-    lastFoundIndex = index; // Store the found index
+    const index = editor.value.indexOf(find, lastIndex);
+    if (index !== -1) {
+      editor.focus();
+      editor.setSelectionRange(index, index + find.length);
+      lastIndex = index + find.length;
+      lastFoundIndex = index; // Store the found index
+      
+      // Find the line number and position in table
+      const beforeText = editor.value.substring(0, index);
+      const lineNumber = beforeText.split("\n").length - 1;
+      const lineStartIndex = editor.value.lastIndexOf("\n", index) + 1;
+      const colNumber = index - lineStartIndex;
+      
+      // Display line and column info (clickable)
+      lineInfo.textContent = `Line: ${lineNumber + 1}, Col: ${colNumber + 1}`;
+      lineInfo.style.cursor = "pointer";
+      lineInfo.onclick = () => goToFoundPosition();
+      
+      // Scroll editor to show the found text
+      scrollEditorToLine(lineNumber);
+      
+      // Highlight the cell in the table
+      highlightTableRow(lineNumber, find);
+    } else {
+      lastIndex = 0;
+      lastFoundIndex = -1;
+      lineInfo.textContent = "";
+      lineInfo.style.cursor = "default";
+      lineInfo.onclick = null;
+      showToast("No more matches");
+    }
     
-    // Find the line number and position in table
-    const beforeText = editor.value.substring(0, index);
-    const lineNumber = beforeText.split("\n").length - 1;
-    const lineStartIndex = editor.value.lastIndexOf("\n", index) + 1;
-    const colNumber = index - lineStartIndex;
-    
-    // Display line and column info (clickable)
-    lineInfo.textContent = `Line: ${lineNumber + 1}, Col: ${colNumber + 1}`;
-    lineInfo.style.cursor = "pointer";
-    lineInfo.onclick = () => goToFoundPosition();
-    
-    // Scroll editor to show the found text
-    scrollEditorToLine(lineNumber);
-    
-    // Highlight the cell in the table
-    highlightTableRow(lineNumber, find);
-  } else {
-    lastIndex = 0;
-    lastFoundIndex = -1;
-    lineInfo.textContent = "";
-    lineInfo.style.cursor = "default";
-    lineInfo.onclick = null;
-    showToast("No more matches");
-  }
+    hideLoading();
+  }, 100);
 }
 
 function goToFoundPosition() {
@@ -531,23 +547,35 @@ function highlightTableRow(lineNumber, searchText) {
 
 function replaceOne() {
   if (editor.selectionStart !== editor.selectionEnd) {
-    const replacement = unescapeString(replaceText.value);
-    editor.setRangeText(
-      replacement,
-      editor.selectionStart,
-      editor.selectionEnd,
-      "end"
-    );
-    renderCSV();
+    showLoading();
+    setTimeout(() => {
+      const replacement = unescapeString(replaceText.value);
+      editor.setRangeText(
+        replacement,
+        editor.selectionStart,
+        editor.selectionEnd,
+        "end"
+      );
+      renderCSV();
+      showToast("Text replaced");
+      hideLoading();
+    }, 100);
   }
 }
 
 function replaceAll() {
   if (!findText.value) return;
-  const find = unescapeString(findText.value);
-  const replace = unescapeString(replaceText.value);
-  editor.value = editor.value.split(find).join(replace);
-  renderCSV();
+  showLoading();
+  setTimeout(() => {
+    const find = unescapeString(findText.value);
+    const replace = unescapeString(replaceText.value);
+    const originalLength = editor.value.split(find).length;
+    editor.value = editor.value.split(find).join(replace);
+    const replacementCount = originalLength - 1;
+    renderCSV();
+    showToast(`Replaced ${replacementCount} occurrences`);
+    hideLoading();
+  }, 100);
 }
 
 function replaceBetweenMarkers() {
@@ -557,38 +585,46 @@ function replaceBetweenMarkers() {
   const endMarker = unescapeString(endMarkerInput.value) || '<!-- end -->';
   if (!find) return;
 
-  const content = editor.value;
-  let result = '';
-  let pos = 0;
+  showLoading();
+  setTimeout(() => {
+    const content = editor.value;
+    let result = '';
+    let pos = 0;
+    let replacementCount = 0;
 
-  while (pos < content.length) {
-    const sIdx = content.indexOf(startMarker, pos);
-    if (sIdx === -1) {
-      result += content.slice(pos);
-      break;
+    while (pos < content.length) {
+      const sIdx = content.indexOf(startMarker, pos);
+      if (sIdx === -1) {
+        result += content.slice(pos);
+        break;
+      }
+      const afterStart = sIdx + startMarker.length;
+      const eIdx = content.indexOf(endMarker, afterStart);
+      // if no matching end marker, append rest and stop
+      if (eIdx === -1) {
+        result += content.slice(pos);
+        break;
+      }
+
+      // append up to and including start marker
+      result += content.slice(pos, afterStart);
+
+      // replace only inside the marker region
+      const region = content.slice(afterStart, eIdx);
+      const newRegion = region.split(find).join(replace);
+      replacementCount += (region.split(find).length - 1);
+      result += newRegion;
+
+      // append end marker and continue after it
+      result += endMarker;
+      pos = eIdx + endMarker.length;
     }
-    const afterStart = sIdx + startMarker.length;
-    const eIdx = content.indexOf(endMarker, afterStart);
-    // if no matching end marker, append rest and stop
-    if (eIdx === -1) {
-      result += content.slice(pos);
-      break;
-    }
 
-    // append up to and including start marker
-    result += content.slice(pos, afterStart);
-
-    // replace only inside the marker region
-    const region = content.slice(afterStart, eIdx).split(find).join(replace);
-    result += region;
-
-    // append end marker and continue after it
-    result += endMarker;
-    pos = eIdx + endMarker.length;
-  }
-
-  editor.value = result;
-  renderCSV();
+    editor.value = result;
+    renderCSV();
+    showToast(`Replaced ${replacementCount} occurrences between markers`);
+    hideLoading();
+  }, 100);
 }
 /* File Operations */
 
@@ -614,11 +650,14 @@ async function saveFile() {
     return;
   }
   
+  showLoading();
   const result = await window.electronAPI.saveFile(editor.value);
+  hideLoading();
+  
   if (result.success) {
     currentFilePath = result.filePath;
     updateFileName(result.filePath);
-    showToast("File saved successfully");
+    showToast("✓ File saved: " + result.filePath.split("\\").pop());
   } else {
     showToast("Save cancelled");
   }
@@ -630,11 +669,14 @@ async function saveFileAs() {
     return;
   }
   
+  showLoading();
   const result = await window.electronAPI.saveFileAs(editor.value);
+  hideLoading();
+  
   if (result.success) {
     currentFilePath = result.filePath;
     updateFileName(result.filePath);
-    showToast("File saved successfully");
+    showToast("✓ File saved as: " + result.filePath.split("\\").pop());
   } else {
     showToast("Save cancelled");
   }
