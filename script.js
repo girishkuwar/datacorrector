@@ -50,6 +50,25 @@ const toast = document.getElementById("toast");
 const loadingIndicator = document.getElementById("loadingIndicator");
 let toastTimer;
 
+// Blacklist state - stores blacklisted values per column
+let blacklist = {}; // { columnIndex: [values] }
+
+// Load blacklist from localStorage
+function loadBlacklist() {
+  const saved = localStorage.getItem('csvBlacklist');
+  if (saved) {
+    blacklist = JSON.parse(saved);
+  }
+}
+
+// Save blacklist to localStorage
+function saveBlacklist() {
+  localStorage.setItem('csvBlacklist', JSON.stringify(blacklist));
+}
+
+// Initialize blacklist on load
+loadBlacklist();
+
 function showLoading() {
   loadingIndicator.classList.add("show");
 }
@@ -174,7 +193,10 @@ function getColumnValues(columnIndex) {
   if (csvData.length === 0) return [];
   // Skip header row (index 0) when collecting values
   const values = csvData.slice(1).map(row => row[columnIndex] || "");
-  return [...new Set(values)].sort();
+  // Filter out blacklisted values
+  const blacklistedValues = blacklist[columnIndex] || [];
+  const filtered = [...new Set(values)].filter(v => !blacklistedValues.includes(v)).sort();
+  return filtered;
 }
 
 function countValueOccurrences(columnIndex, value) {
@@ -225,6 +247,18 @@ function updateFilterControls() {
       }
       applyFilters();
     });
+
+    // Add right-click context menu for blacklisting
+    select.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      const value = select.value;
+      if (value) {
+        addToBlacklist(colIndex, value);
+      }
+    });
+
+    // Add tooltip
+    select.title = "Right-click to blacklist an item";
 
     filterItem.appendChild(label);
     filterItem.appendChild(select);
@@ -337,14 +371,25 @@ function renderTable() {
       cell.appendChild(textSpan);
 
       const btn = document.createElement("button");
-      btn.textContent = "📋";
       btn.className = "copy-btn";
 
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        navigator.clipboard.writeText(cellText);
-        showToast(cellText + " copied to clipboard");
-      };
+      // For header cells, add column copy button
+      if (displayRowIndex === 0) {
+        btn.textContent = "📋";
+        btn.title = "Copy entire column";
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          copyColumnToClipboard(colIndex);
+        };
+      } else {
+        // For data cells, add cell copy button
+        btn.textContent = "📋";
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          navigator.clipboard.writeText(cellText);
+          showToast(cellText + " copied to clipboard");
+        };
+      }
 
       cell.appendChild(btn);
 
@@ -861,4 +906,117 @@ function selectMatch(index) {
   const beforeText = editor.value.substring(0, match.start);
   const lineNumber = beforeText.split("\n").length - 1;
   scrollEditorToLine(lineNumber);
+}
+
+// Blacklist Management Functions
+function toggleBlacklistPanel() {
+  const panel = document.getElementById("blacklistPanel");
+  if (panel.style.display === "none") {
+    panel.style.display = "block";
+    updateBlacklistUI();
+  } else {
+    panel.style.display = "none";
+  }
+}
+
+function updateBlacklistUI() {
+  const content = document.getElementById("blacklistContent");
+  content.innerHTML = "";
+
+  if (csvData.length === 0) {
+    content.innerHTML = "<p style='color:#999;font-size:12px;'>No data available</p>";
+    return;
+  }
+
+  const headerRow = csvData[0];
+  let hasBlacklist = false;
+
+  headerRow.forEach((header, colIndex) => {
+    const blacklistedValues = blacklist[colIndex] || [];
+    if (blacklistedValues.length > 0) {
+      hasBlacklist = true;
+      const colSection = document.createElement("div");
+      colSection.style.marginBottom = "10px";
+      
+      const colTitle = document.createElement("div");
+      colTitle.style.fontWeight = "600";
+      colTitle.style.fontSize = "12px";
+      colTitle.style.marginBottom = "5px";
+      colTitle.textContent = `${header} (${blacklistedValues.length} blacklisted)`;
+      colSection.appendChild(colTitle);
+
+      blacklistedValues.forEach(value => {
+        const item = document.createElement("div");
+        item.className = "blacklist-item";
+        
+        const valueSpan = document.createElement("span");
+        valueSpan.className = "blacklist-item-value";
+        valueSpan.textContent = value;
+        
+        const removeBtn = document.createElement("button");
+        removeBtn.className = "blacklist-remove-btn";
+        removeBtn.textContent = "Remove";
+        removeBtn.onclick = () => removeFromBlacklist(colIndex, value);
+        
+        item.appendChild(valueSpan);
+        item.appendChild(removeBtn);
+        colSection.appendChild(item);
+      });
+
+      content.appendChild(colSection);
+    }
+  });
+
+  if (!hasBlacklist) {
+    content.innerHTML = "<p style='color:#999;font-size:12px;'>No blacklisted items</p>";
+  }
+}
+
+function addToBlacklist(columnIndex, value) {
+  if (!blacklist[columnIndex]) {
+    blacklist[columnIndex] = [];
+  }
+  if (!blacklist[columnIndex].includes(value)) {
+    blacklist[columnIndex].push(value);
+    saveBlacklist();
+    updateFilterControls();
+    applyFilters();
+    updateBlacklistUI();
+    showToast(`"${value}" blacklisted`);
+  }
+}
+
+function removeFromBlacklist(columnIndex, value) {
+  if (blacklist[columnIndex]) {
+    blacklist[columnIndex] = blacklist[columnIndex].filter(v => v !== value);
+    if (blacklist[columnIndex].length === 0) {
+      delete blacklist[columnIndex];
+    }
+    saveBlacklist();
+    updateFilterControls();
+    applyFilters();
+    updateBlacklistUI();
+    showToast(`"${value}" removed from blacklist`);
+  }
+}
+
+function clearBlacklist() {
+  blacklist = {};
+  saveBlacklist();
+  updateFilterControls();
+  applyFilters();
+  updateBlacklistUI();
+  showToast("All blacklist items cleared");
+}
+
+function copyColumnToClipboard(colIndex) {
+  // Get all values from the column (excluding header)
+  const dataToUse = Object.keys(filters).length > 0 ? filteredData : csvData;
+  const columnValues = dataToUse.slice(1).map(row => row[colIndex] || "");
+  
+  // Join with newlines for multi-line clipboard
+  const text = columnValues.join("\n");
+  
+  navigator.clipboard.writeText(text);
+  showToast(`Column copied (${columnValues.length} rows)`);
 }

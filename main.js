@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Menu, ipcMain, dialog, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -24,6 +24,39 @@ function createWindow() {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+
+  // Register global keyboard shortcuts
+  registerGlobalShortcuts();
+}
+
+function registerGlobalShortcuts() {
+  // Zoom shortcuts
+  globalShortcut.register('CmdOrCtrl+=', () => {
+    mainWindow.webContents.send('zoom:in');
+  });
+
+  globalShortcut.register('CmdOrCtrl+-', () => {
+    mainWindow.webContents.send('zoom:out');
+  });
+
+  globalShortcut.register('CmdOrCtrl+0', () => {
+    mainWindow.webContents.send('zoom:reset');
+  });
+
+  // Find & Replace shortcuts
+  globalShortcut.register('CmdOrCtrl+H', () => {
+    mainWindow.webContents.send('find:advanced');
+  });
+
+  // Replace Spaces shortcut
+  globalShortcut.register('CmdOrCtrl+Shift+R', () => {
+    mainWindow.webContents.send('edit:replaceSpaces');
+  });
+
+  // Remove Extra Spaces shortcut
+  globalShortcut.register('CmdOrCtrl+Shift+E', () => {
+    mainWindow.webContents.send('edit:removeExtraSpaces');
+  });
 }
 
 app.on('ready', () => {
@@ -32,6 +65,9 @@ app.on('ready', () => {
 });
 
 app.on('window-all-closed', () => {
+  // Unregister all shortcuts
+  globalShortcut.unregisterAll();
+  
   if (process.platform !== 'darwin') {
     app.quit();
   }
@@ -141,7 +177,7 @@ function createMenu() {
         { type: 'separator' },
         {
           label: 'Zoom In',
-          accelerator: 'CmdOrCtrl+Plus',
+          accelerator: 'CmdOrCtrl+=',
           click: () => {
             mainWindow.webContents.send('zoom:in');
           }

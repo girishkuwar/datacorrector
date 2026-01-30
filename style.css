@@ -366,6 +366,94 @@ tr:nth-child(even) {
   background: #218838;
 }
 
+.blacklist-button {
+  padding: 5px 10px;
+  font-size: 12px;
+  background: #ff9800;
+  color: white;
+  border: none;
+  border-radius: 3px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.blacklist-button:hover {
+  background: #f57c00;
+}
+
+.blacklist-panel {
+  background: #fff9e6;
+  border: 1px solid #ffb300;
+  border-radius: 4px;
+  padding: 12px;
+  margin-top: 10px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.blacklist-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.blacklist-header h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.close-blacklist {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: #666;
+}
+
+.blacklist-content {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.blacklist-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  padding: 8px;
+  border-radius: 3px;
+  border: 1px solid #ffb300;
+  font-size: 12px;
+}
+
+.blacklist-item-value {
+  flex: 1;
+}
+
+.blacklist-item-column {
+  color: #666;
+  font-size: 11px;
+  margin-left: 8px;
+}
+
+.blacklist-remove-btn {
+  background: #ff6b6b;
+  color: white;
+  border: none;
+  border-radius: 2px;
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.blacklist-remove-btn:hover {
+  background: #ff5252;
+}
+
 .filter-controls {
   display: flex;
   flex-direction: column;

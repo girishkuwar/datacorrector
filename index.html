@@ -24,7 +24,15 @@
             </label>
             <button id="refreshBtn" onclick="renderCSV()" class="refresh-button">⟳ Refresh</button>
             <button id="clearFilters" onclick="clearAllFilters()">Clear All</button>
+            <button id="manageBlacklistBtn" onclick="toggleBlacklistPanel()" class="blacklist-button">🚫 Blacklist</button>
           </div>
+        </div>
+        <div id="blacklistPanel" class="blacklist-panel" style="display:none;">
+          <div class="blacklist-header">
+            <h4>Manage Blacklist</h4>
+            <button onclick="toggleBlacklistPanel()" class="close-blacklist">✕</button>
+          </div>
+          <div id="blacklistContent" class="blacklist-content"></div>
         </div>
         <div id="filterControls" class="filter-controls"></div>
       </div>
