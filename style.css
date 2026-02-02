@@ -200,6 +200,19 @@ td, th {
   position: relative;
   cursor: default;
 }
+.clean-btn{
+  position: absolute;
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 12px;
+  padding: 2px 4px;
+  border: none;
+  background: #ddd;
+  border-radius: 3px;
+  cursor: pointer;
+  display: none;
+}
 
 .copy-btn {
   position: absolute;
@@ -219,6 +232,12 @@ td:hover .copy-btn,
 th:hover .copy-btn {
   display: block;
 }
+
+td:hover .clean-btn,
+th:hover .clean-btn {
+  display: block;
+}
+
 tr:nth-child(even) {
   background: #eee;
 }

@@ -55,7 +55,7 @@ let blacklist = {}; // { columnIndex: [values] }
 
 // Load blacklist from localStorage
 function loadBlacklist() {
-  const saved = localStorage.getItem('csvBlacklist');
+  const saved = localStorage.getItem("csvBlacklist");
   if (saved) {
     blacklist = JSON.parse(saved);
   }
@@ -63,7 +63,7 @@ function loadBlacklist() {
 
 // Save blacklist to localStorage
 function saveBlacklist() {
-  localStorage.setItem('csvBlacklist', JSON.stringify(blacklist));
+  localStorage.setItem("csvBlacklist", JSON.stringify(blacklist));
 }
 
 // Initialize blacklist on load
@@ -92,11 +92,11 @@ if (window.electronAPI) {
   window.electronAPI.onFileSave(() => {
     saveFile();
   });
-  
+
   window.electronAPI.onFileSaveAs(() => {
     saveFileAs();
   });
-  
+
   window.electronAPI.onFileOpened((filePath, content) => {
     if (content) {
       editor.value = content;
@@ -106,16 +106,16 @@ if (window.electronAPI) {
       showToast("File opened successfully");
     }
   });
-  
+
   // Listen for zoom events
   window.electronAPI.onZoomIn(() => {
     zoomIn();
   });
-  
+
   window.electronAPI.onZoomOut(() => {
     zoomOut();
   });
-  
+
   window.electronAPI.onZoomReset(() => {
     zoomReset();
   });
@@ -158,11 +158,11 @@ function zoomReset() {
 function applyZoom() {
   // Use CSS zoom property for proper scaling without affecting scrolling
   document.documentElement.style.zoom = `${currentZoom}%`;
-  localStorage.setItem('appZoom', currentZoom);
+  localStorage.setItem("appZoom", currentZoom);
 }
 
 function restoreZoom() {
-  const savedZoom = localStorage.getItem('appZoom');
+  const savedZoom = localStorage.getItem("appZoom");
   if (savedZoom) {
     currentZoom = parseInt(savedZoom);
     document.documentElement.style.zoom = `${currentZoom}%`;
@@ -170,7 +170,7 @@ function restoreZoom() {
 }
 
 // Restore zoom on load
-window.addEventListener('load', restoreZoom);
+window.addEventListener("load", restoreZoom);
 
 function showToast(message = "Copied to clipboard") {
   toast.textContent = message;
@@ -185,22 +185,25 @@ function showToast(message = "Copied to clipboard") {
 function parseCSV() {
   // Don't trim - preserve exact line structure
   const lines = editor.value.split("\n");
-  csvData = lines.map(line => line.split(",").map(cell => cell.trim()));
+  csvData = lines.map((line) => line.split(",").map((cell) => cell.trim()));
   return csvData;
 }
 
 function getColumnValues(columnIndex) {
   if (csvData.length === 0) return [];
   // Skip header row (index 0) when collecting values
-  const values = csvData.slice(1).map(row => row[columnIndex] || "");
+  const values = csvData.slice(1).map((row) => row[columnIndex] || "");
   // Filter out blacklisted values
   const blacklistedValues = blacklist[columnIndex] || [];
-  const filtered = [...new Set(values)].filter(v => !blacklistedValues.includes(v)).sort();
+  const filtered = [...new Set(values)]
+    .filter((v) => !blacklistedValues.includes(v))
+    .sort();
   return filtered;
 }
 
 function countValueOccurrences(columnIndex, value) {
-  return csvData.slice(1).filter(row => (row[columnIndex] || "") === value).length;
+  return csvData.slice(1).filter((row) => (row[columnIndex] || "") === value)
+    .length;
 }
 
 function updateFilterControls() {
@@ -212,22 +215,22 @@ function updateFilterControls() {
   const headerRow = csvData[0];
   headerRow.forEach((header, colIndex) => {
     const values = getColumnValues(colIndex);
-    
+
     const filterItem = document.createElement("div");
     filterItem.className = "filter-item";
 
     const label = document.createElement("label");
     label.textContent = `${header}:`;
-    
+
     const select = document.createElement("select");
     select.dataset.columnIndex = colIndex;
-    
+
     const defaultOption = document.createElement("option");
     defaultOption.value = "";
     defaultOption.textContent = "All";
     select.appendChild(defaultOption);
 
-    values.forEach(value => {
+    values.forEach((value) => {
       const count = countValueOccurrences(colIndex, value);
       const option = document.createElement("option");
       option.value = value;
@@ -269,7 +272,7 @@ function updateFilterControls() {
 function applyFilters() {
   filteredData = csvData.filter((row, index) => {
     if (index === 0) return true; // Always include header
-    
+
     for (let colIndex in filters) {
       if ((row[colIndex] || "") !== filters[colIndex]) {
         return false;
@@ -282,7 +285,7 @@ function applyFilters() {
 
 function clearAllFilters() {
   filters = {};
-  document.querySelectorAll("#filterControls select").forEach(select => {
+  document.querySelectorAll("#filterControls select").forEach((select) => {
     select.value = "";
   });
   applyFilters();
@@ -298,10 +301,10 @@ function renderCSV() {
 function updateLineNumbers() {
   const lines = editor.value.split("\n");
   lineNumbers.innerHTML = "";
-  
+
   lines.forEach((line, index) => {
     const span = document.createElement("span");
-    span.textContent = (index + 1);
+    span.textContent = index + 1;
     span.dataset.lineNumber = index + 1;
     span.onclick = () => goToLine(index);
     lineNumbers.appendChild(span);
@@ -315,31 +318,33 @@ function syncLineNumbers() {
 
 function goToLine(lineIndex) {
   const lines = editor.value.split("\n");
-  
+
   // Validate line index
   if (lineIndex < 0 || lineIndex >= lines.length) return;
-  
+
   let charIndex = 0;
-  
+
   // Calculate character position at start of line
   for (let i = 0; i < lineIndex; i++) {
     charIndex += lines[i].length + 1; // +1 for newline
   }
-  
+
   editor.focus();
   editor.setSelectionRange(charIndex, charIndex + lines[lineIndex].length);
-  
+
   // Scroll to line
   scrollEditorToLine(lineIndex);
-  
+
   // Highlight in table
   highlightTableRow(lineIndex, "");
-  
+
   // Update visual indicator on line numbers
-  document.querySelectorAll(".line-numbers span").forEach(span => {
+  document.querySelectorAll(".line-numbers span").forEach((span) => {
     span.classList.remove("active");
   });
-  const targetSpan = document.querySelector(`[data-line-number="${lineIndex + 1}"]`);
+  const targetSpan = document.querySelector(
+    `[data-line-number="${lineIndex + 1}"]`,
+  );
   if (targetSpan) {
     targetSpan.classList.add("active");
   }
@@ -351,23 +356,23 @@ function renderTable() {
 
   dataToRender.forEach((row, displayRowIndex) => {
     const tr = document.createElement("tr");
-    
+
     // Find the actual row index in csvData
     let actualRowIndex = displayRowIndex;
     if (Object.keys(filters).length > 0) {
       actualRowIndex = csvData.indexOf(row);
     }
-    
+
     tr.dataset.actualIndex = actualRowIndex;
     tr.dataset.displayIndex = displayRowIndex;
 
     row.forEach((cellText, colIndex) => {
       const cell = document.createElement(displayRowIndex === 0 ? "th" : "td");
-      
+
       const textSpan = document.createElement("span");
       textSpan.textContent = cellText;
       textSpan.className = "cell-text";
-      
+
       cell.appendChild(textSpan);
 
       const btn = document.createElement("button");
@@ -375,12 +380,29 @@ function renderTable() {
 
       // For header cells, add column copy button
       if (displayRowIndex === 0) {
+        // Copy column button
         btn.textContent = "📋";
         btn.title = "Copy entire column";
         btn.onclick = (e) => {
           e.stopPropagation();
           copyColumnToClipboard(colIndex);
         };
+
+        cell.appendChild(btn);
+
+        // ===== NEW BUTTON (right side) =====
+        const cleanBtn = document.createElement("button");
+        cleanBtn.className = "clean-btn";
+        cleanBtn.textContent = "🧹"; // or ✨ or 🔧
+        cleanBtn.title = "Clean / group names in this column";
+        cleanBtn.onclick = (e) => {
+          e.stopPropagation();
+          openNameCleanerForColumn(colIndex);
+        };
+
+        cell.appendChild(cleanBtn);
+        tr.appendChild(cell);
+        return; // IMPORTANT: stop here for header cell
       } else {
         // For data cells, add cell copy button
         btn.textContent = "📋";
@@ -395,8 +417,10 @@ function renderTable() {
 
       // Make data cells editable and draggable (not header cells)
       if (displayRowIndex !== 0) {
-        cell.addEventListener("dblclick", () => makeEditable(cell, actualRowIndex, colIndex));
-        
+        cell.addEventListener("dblclick", () =>
+          makeEditable(cell, actualRowIndex, colIndex),
+        );
+
         // Add drag and drop for column reordering within row
         cell.draggable = true;
         cell.addEventListener("dragstart", handleCellDragStart);
@@ -416,22 +440,22 @@ function renderTable() {
 
 function makeEditable(cell, rowIndex, colIndex) {
   const currentText = csvData[rowIndex][colIndex];
-  
+
   cell.classList.add("editing");
   cell.innerHTML = "";
-  
+
   const input = document.createElement("input");
   input.type = "text";
   input.value = currentText;
   cell.appendChild(input);
-  
+
   input.focus();
   input.select();
 
   function saveEdit() {
     const newValue = input.value;
     csvData[rowIndex][colIndex] = newValue;
-    editor.value = csvData.map(row => row.join(", ")).join("\n");
+    editor.value = csvData.map((row) => row.join(", ")).join("\n");
     cell.classList.remove("editing");
     renderTable();
   }
@@ -476,26 +500,33 @@ function handleCellDragLeave(e) {
 
 function handleCellDrop(e) {
   e.preventDefault();
-  
+
   const targetCell = this;
-  const targetColIndex = Array.from(targetCell.parentNode.children).indexOf(targetCell);
+  const targetColIndex = Array.from(targetCell.parentNode.children).indexOf(
+    targetCell,
+  );
   const targetRowIndex = parseInt(targetCell.parentNode.dataset.actualIndex);
 
   // Only swap if in the same row and different columns
-  if (draggedRowIndex === targetRowIndex && draggedColIndex !== targetColIndex) {
+  if (
+    draggedRowIndex === targetRowIndex &&
+    draggedColIndex !== targetColIndex
+  ) {
     const row = csvData[draggedRowIndex];
     const temp = row[draggedColIndex];
     row[draggedColIndex] = row[targetColIndex];
     row[targetColIndex] = temp;
 
-    editor.value = csvData.map(row => row.join(", ")).join("\n");
+    editor.value = csvData.map((row) => row.join(", ")).join("\n");
     renderTable();
   }
 }
 
 function handleCellDragEnd(e) {
   this.classList.remove("dragging");
-  document.querySelectorAll("td, th").forEach(cell => cell.classList.remove("drag-over"));
+  document
+    .querySelectorAll("td, th")
+    .forEach((cell) => cell.classList.remove("drag-over"));
   draggedCell = null;
   draggedColIndex = null;
   draggedRowIndex = null;
@@ -504,15 +535,15 @@ function handleCellDragEnd(e) {
 /* Find & Replace */
 
 function unescapeString(str) {
-  return str.replace(/\\n/g, '\n').replace(/\\r/g, '\r').replace(/\\t/g, '\t');
+  return str.replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\t/g, "\t");
 }
 
 function findNext() {
   let find = findText.value;
   if (!find) return;
-  
+
   showLoading();
-  
+
   setTimeout(() => {
     find = unescapeString(find);
 
@@ -522,18 +553,18 @@ function findNext() {
       editor.setSelectionRange(index, index + find.length);
       lastIndex = index + find.length;
       lastFoundIndex = index; // Store the found index
-      
+
       // Find the line number and position
       const beforeText = editor.value.substring(0, index);
       const lineNumber = beforeText.split("\n").length - 1;
       const lineStartIndex = editor.value.lastIndexOf("\n", index) + 1;
       const colNumber = index - lineStartIndex;
-      
+
       // Display line and column info (clickable)
       lineInfo.textContent = `Line: ${lineNumber + 1}, Col: ${colNumber + 1}`;
       lineInfo.style.cursor = "pointer";
       lineInfo.onclick = () => goToFoundPosition();
-      
+
       // Scroll editor to show the found text
       scrollEditorToLine(lineNumber);
     } else {
@@ -544,20 +575,23 @@ function findNext() {
       lineInfo.onclick = null;
       showToast("No more matches");
     }
-    
+
     hideLoading();
   }, 100);
 }
 
 function goToFoundPosition() {
   if (lastFoundIndex === -1) return;
-  
+
   editor.focus();
-  editor.setSelectionRange(lastFoundIndex, lastFoundIndex + findText.value.length);
-  
+  editor.setSelectionRange(
+    lastFoundIndex,
+    lastFoundIndex + findText.value.length,
+  );
+
   const beforeText = editor.value.substring(0, lastFoundIndex);
   const lineNumber = beforeText.split("\n").length - 1;
-  
+
   scrollEditorToLine(lineNumber);
 }
 
@@ -565,30 +599,30 @@ function scrollEditorToLine(lineNumber) {
   // Calculate the character position at the start of the line
   const lines = editor.value.split("\n");
   let charPosition = 0;
-  
+
   for (let i = 0; i < lineNumber; i++) {
     charPosition += lines[i].length + 1; // +1 for newline character
   }
-  
+
   // Create a temporary span to measure the scroll position
-  const tempDiv = document.createElement('div');
-  tempDiv.style.visibility = 'hidden';
-  tempDiv.style.position = 'absolute';
-  tempDiv.style.whiteSpace = 'pre';
+  const tempDiv = document.createElement("div");
+  tempDiv.style.visibility = "hidden";
+  tempDiv.style.position = "absolute";
+  tempDiv.style.whiteSpace = "pre";
   tempDiv.style.fontFamily = window.getComputedStyle(editor).fontFamily;
   tempDiv.style.fontSize = window.getComputedStyle(editor).fontSize;
   tempDiv.style.lineHeight = window.getComputedStyle(editor).lineHeight;
   tempDiv.style.width = window.getComputedStyle(editor).width;
-  
+
   // Get text up to the target line
   const textUpToLine = editor.value.substring(0, charPosition);
   tempDiv.textContent = textUpToLine;
   document.body.appendChild(tempDiv);
-  
+
   // Get the scroll height needed
   const scrollHeight = tempDiv.offsetHeight;
   document.body.removeChild(tempDiv);
-  
+
   // Scroll with offset to center the line
   const lineHeight = parseInt(window.getComputedStyle(editor).lineHeight);
   editor.scrollTop = Math.max(0, scrollHeight - editor.clientHeight / 3);
@@ -596,7 +630,7 @@ function scrollEditorToLine(lineNumber) {
 
 function highlightTableRow(lineNumber, searchText) {
   // Remove previous highlights
-  document.querySelectorAll("td.found, th.found").forEach(cell => {
+  document.querySelectorAll("td.found, th.found").forEach((cell) => {
     cell.classList.remove("found");
   });
 
@@ -604,29 +638,29 @@ function highlightTableRow(lineNumber, searchText) {
   const rows = table.querySelectorAll("tr");
   if (lineNumber >= 0 && lineNumber < rows.length) {
     const row = rows[lineNumber];
-    
+
     if (!row) return;
-    
+
     const cells = row.querySelectorAll("td, th");
-    
+
     if (searchText === "") {
       // If no search text, just highlight the entire row
-      cells.forEach(cell => {
+      cells.forEach((cell) => {
         cell.classList.add("found");
       });
-      
+
       // Scroll row into view
       row.scrollIntoView({ behavior: "smooth", block: "center" });
     } else {
       // Highlight cells that contain the search text
       let foundAny = false;
-      cells.forEach(cell => {
+      cells.forEach((cell) => {
         if (cell.textContent.includes(searchText)) {
           cell.classList.add("found");
           foundAny = true;
         }
       });
-      
+
       if (foundAny) {
         // Scroll to the first found cell
         row.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -644,7 +678,7 @@ function replaceOne() {
         replacement,
         editor.selectionStart,
         editor.selectionEnd,
-        "end"
+        "end",
       );
       renderCSV();
       showToast("Text replaced");
@@ -671,14 +705,15 @@ function replaceAll() {
 function replaceBetweenMarkers() {
   const find = unescapeString(findText.value);
   const replace = unescapeString(replaceText.value);
-  const startMarker = unescapeString(startMarkerInput.value) || '<!-- start -->';
-  const endMarker = unescapeString(endMarkerInput.value) || '<!-- end -->';
+  const startMarker =
+    unescapeString(startMarkerInput.value) || "<!-- start -->";
+  const endMarker = unescapeString(endMarkerInput.value) || "<!-- end -->";
   if (!find) return;
 
   showLoading();
   setTimeout(() => {
     const content = editor.value;
-    let result = '';
+    let result = "";
     let pos = 0;
     let replacementCount = 0;
 
@@ -702,7 +737,7 @@ function replaceBetweenMarkers() {
       // replace only inside the marker region
       const region = content.slice(afterStart, eIdx);
       const newRegion = region.split(find).join(replace);
-      replacementCount += (region.split(find).length - 1);
+      replacementCount += region.split(find).length - 1;
       result += newRegion;
 
       // append end marker and continue after it
@@ -723,7 +758,7 @@ async function openFile() {
     showToast("File operations only available in Electron app");
     return;
   }
-  
+
   const result = await window.electronAPI.openFile();
   if (result.success) {
     editor.value = result.content;
@@ -739,11 +774,11 @@ async function saveFile() {
     showToast("File operations only available in Electron app");
     return;
   }
-  
+
   showLoading();
   const result = await window.electronAPI.saveFile(editor.value);
   hideLoading();
-  
+
   if (result.success) {
     currentFilePath = result.filePath;
     updateFileName(result.filePath);
@@ -758,11 +793,11 @@ async function saveFileAs() {
     showToast("File operations only available in Electron app");
     return;
   }
-  
+
   showLoading();
   const result = await window.electronAPI.saveFileAs(editor.value);
   hideLoading();
-  
+
   if (result.success) {
     currentFilePath = result.filePath;
     updateFileName(result.filePath);
@@ -779,7 +814,7 @@ function loadFile(filePath) {
 
 function updateFileName(filePath) {
   if (filePath) {
-    const fileName = filePath.split('\\').pop() || filePath.split('/').pop();
+    const fileName = filePath.split("\\").pop() || filePath.split("/").pop();
     fileNameSpan.textContent = `📄 ${fileName}`;
   } else {
     fileNameSpan.textContent = "Unsaved File";
@@ -791,20 +826,22 @@ function replaceSpacesWithCommas() {
   // Replace one or more spaces between non-space characters with comma and space
   // This handles: single space, double space, triple space all becoming: , (comma+space)
   // Line breaks are preserved since they're not matched by the pattern
-  const result = text.replace(/(\S) +(\S)/g, '$1, $2');
+  const result = text.replace(/(\S) +(\S)/g, "$1, $2");
   editor.value = result;
   updateLineNumbers();
   showToast("Spaces replaced with commas");
 }
 
 function removeExtraSpaces() {
-  const lines = editor.value.split('\n');
+  const lines = editor.value.split("\n");
   // Process each line: trim leading/trailing spaces and replace multiple spaces with single space
-  const result = lines.map(line => {
-    // Trim leading and trailing spaces, then replace multiple spaces with single space
-    return line.trim().replace(/ +/g, ' ');
-  }).join('\n');
-  
+  const result = lines
+    .map((line) => {
+      // Trim leading and trailing spaces, then replace multiple spaces with single space
+      return line.trim().replace(/ +/g, " ");
+    })
+    .join("\n");
+
   editor.value = result;
   updateLineNumbers();
   showToast("Extra spaces removed");
@@ -812,7 +849,7 @@ function removeExtraSpaces() {
 
 function toggleAutoRefresh() {
   autoRefreshEnabled = autoRefreshToggle.checked;
-  
+
   if (autoRefreshEnabled) {
     // Enable auto-refresh
     editor.addEventListener("input", renderCSV);
@@ -864,13 +901,16 @@ function updateModernFind() {
   }
 
   const text = editor.value;
-  const regex = new RegExp(searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+  const regex = new RegExp(
+    searchText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+    "g",
+  );
   let match;
 
   while ((match = regex.exec(text)) !== null) {
     modernFindMatches.push({
       start: match.index,
-      end: match.index + searchText.length
+      end: match.index + searchText.length,
     });
   }
 
@@ -885,14 +925,17 @@ function updateModernFind() {
 
 function findNext2() {
   if (modernFindMatches.length === 0) return;
-  modernFindCurrentIndex = (modernFindCurrentIndex + 1) % modernFindMatches.length;
+  modernFindCurrentIndex =
+    (modernFindCurrentIndex + 1) % modernFindMatches.length;
   selectMatch(modernFindCurrentIndex);
   findCounter.textContent = `${modernFindCurrentIndex + 1}/${modernFindMatches.length}`;
 }
 
 function findPrevious() {
   if (modernFindMatches.length === 0) return;
-  modernFindCurrentIndex = (modernFindCurrentIndex - 1 + modernFindMatches.length) % modernFindMatches.length;
+  modernFindCurrentIndex =
+    (modernFindCurrentIndex - 1 + modernFindMatches.length) %
+    modernFindMatches.length;
   selectMatch(modernFindCurrentIndex);
   findCounter.textContent = `${modernFindCurrentIndex + 1}/${modernFindMatches.length}`;
 }
@@ -901,7 +944,7 @@ function selectMatch(index) {
   const match = modernFindMatches[index];
   editor.focus();
   editor.setSelectionRange(match.start, match.end);
-  
+
   // Scroll to match
   const beforeText = editor.value.substring(0, match.start);
   const lineNumber = beforeText.split("\n").length - 1;
@@ -924,7 +967,8 @@ function updateBlacklistUI() {
   content.innerHTML = "";
 
   if (csvData.length === 0) {
-    content.innerHTML = "<p style='color:#999;font-size:12px;'>No data available</p>";
+    content.innerHTML =
+      "<p style='color:#999;font-size:12px;'>No data available</p>";
     return;
   }
 
@@ -937,7 +981,7 @@ function updateBlacklistUI() {
       hasBlacklist = true;
       const colSection = document.createElement("div");
       colSection.style.marginBottom = "10px";
-      
+
       const colTitle = document.createElement("div");
       colTitle.style.fontWeight = "600";
       colTitle.style.fontSize = "12px";
@@ -945,19 +989,19 @@ function updateBlacklistUI() {
       colTitle.textContent = `${header} (${blacklistedValues.length} blacklisted)`;
       colSection.appendChild(colTitle);
 
-      blacklistedValues.forEach(value => {
+      blacklistedValues.forEach((value) => {
         const item = document.createElement("div");
         item.className = "blacklist-item";
-        
+
         const valueSpan = document.createElement("span");
         valueSpan.className = "blacklist-item-value";
         valueSpan.textContent = value;
-        
+
         const removeBtn = document.createElement("button");
         removeBtn.className = "blacklist-remove-btn";
         removeBtn.textContent = "Remove";
         removeBtn.onclick = () => removeFromBlacklist(colIndex, value);
-        
+
         item.appendChild(valueSpan);
         item.appendChild(removeBtn);
         colSection.appendChild(item);
@@ -968,7 +1012,8 @@ function updateBlacklistUI() {
   });
 
   if (!hasBlacklist) {
-    content.innerHTML = "<p style='color:#999;font-size:12px;'>No blacklisted items</p>";
+    content.innerHTML =
+      "<p style='color:#999;font-size:12px;'>No blacklisted items</p>";
   }
 }
 
@@ -988,7 +1033,7 @@ function addToBlacklist(columnIndex, value) {
 
 function removeFromBlacklist(columnIndex, value) {
   if (blacklist[columnIndex]) {
-    blacklist[columnIndex] = blacklist[columnIndex].filter(v => v !== value);
+    blacklist[columnIndex] = blacklist[columnIndex].filter((v) => v !== value);
     if (blacklist[columnIndex].length === 0) {
       delete blacklist[columnIndex];
     }
@@ -1012,11 +1057,11 @@ function clearBlacklist() {
 function copyColumnToClipboard(colIndex) {
   // Get all values from the column (excluding header)
   const dataToUse = Object.keys(filters).length > 0 ? filteredData : csvData;
-  const columnValues = dataToUse.slice(1).map(row => row[colIndex] || "");
-  
+  const columnValues = dataToUse.slice(1).map((row) => row[colIndex] || "");
+
   // Join with newlines for multi-line clipboard
   const text = columnValues.join("\n");
-  
+
   navigator.clipboard.writeText(text);
   showToast(`Column copied (${columnValues.length} rows)`);
 }
