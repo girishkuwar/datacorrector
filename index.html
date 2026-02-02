@@ -71,6 +71,26 @@
       <span class="spinner"></span> Processing...
     </div>
   </div>
+ <div id="nameCleanerModal" class="modal">
+  <div class="modal-content">
+    <h2>Name Grouping & Controlled Replacement</h2>
+
+    <textarea id="nc-input" placeholder="Names will appear here..."></textarea>
+
+    <button onclick="ncProcess()">Group Names</button>
+
+    <div id="nc-groups"></div>
+
+    <button onclick="ncApply()">Apply to Column</button>
+
+    <textarea id="nc-output" readonly placeholder="Preview output..."></textarea>
+
+    <div style="text-align:right;margin-top:10px;">
+      <button onclick="closeNameCleaner()">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast">Copied to clipboard</div>
 
   <script src="script.js"></script>

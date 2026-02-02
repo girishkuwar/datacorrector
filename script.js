@@ -17,6 +17,7 @@ const findCounter = document.getElementById("findCounter");
 // Modern find state
 let modernFindMatches = [];
 let modernFindCurrentIndex = -1;
+let activeCleanColumnIndex = null;
 const lineInfo = document.getElementById("lineInfo");
 
 // Auto-refresh state
@@ -1064,4 +1065,160 @@ function copyColumnToClipboard(colIndex) {
 
   navigator.clipboard.writeText(text);
   showToast(`Column copied (${columnValues.length} rows)`);
+}
+
+let ncColumnIndex = null;
+let ncOriginalLines = [];
+let ncGroups = [];
+
+function openNameCleanerForColumn(colIndex) {
+  ncColumnIndex = colIndex;
+
+  const values = csvData
+    .slice(1)
+    .map(r => r[colIndex])
+    .filter(v => v && v.trim() !== "");
+
+  ncOriginalLines = values;
+
+  document.getElementById("nc-input").value = values.join("\n");
+  document.getElementById("nc-groups").innerHTML = "";
+  document.getElementById("nc-output").value = "";
+
+  document.getElementById("nameCleanerModal").style.display = "block";
+}
+function closeNameCleaner() {
+  document.getElementById("nameCleanerModal").style.display = "none";
+  ncColumnIndex = null;
+}
+function ncNormalize(name) {
+  return name.toLowerCase().replace(/[^\p{L}]/gu, "").trim();
+}
+function ncSimilarity(a, b) {
+  if (!a || !b) return 0;
+  const dp = Array.from({ length: b.length + 1 }, () => []);
+
+  for (let i = 0; i <= b.length; i++) dp[i][0] = i;
+  for (let j = 0; j <= a.length; j++) dp[0][j] = j;
+
+  for (let i = 1; i <= b.length; i++) {
+    for (let j = 1; j <= a.length; j++) {
+      dp[i][j] =
+        b[i - 1] === a[j - 1]
+          ? dp[i - 1][j - 1]
+          : Math.min(
+              dp[i - 1][j] + 1,
+              dp[i][j - 1] + 1,
+              dp[i - 1][j - 1] + 1
+            );
+    }
+  }
+
+  const dist = dp[b.length][a.length];
+  return (1 - dist / Math.max(a.length, b.length)) * 100;
+}
+function ncGroupSimilar(names, threshold = 80) {
+  const norm = names.map(ncNormalize);
+  const parent = names.map((_, i) => i);
+
+  const find = x => parent[x] === x ? x : parent[x] = find(parent[x]);
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  for (let i = 0; i < names.length; i++) {
+    for (let j = i + 1; j < names.length; j++) {
+      if (ncSimilarity(norm[i], norm[j]) >= threshold) {
+        union(i, j);
+      }
+    }
+  }
+
+  const map = new Map();
+  names.forEach((n, i) => {
+    const r = find(i);
+    if (!map.has(r)) map.set(r, []);
+    if (!map.get(r).some(x => ncNormalize(x) === ncNormalize(n))) {
+      map.get(r).push(n);
+    }
+  });
+
+  return Array.from(map.values()).filter(g => g.length > 1);
+}
+function ncProcess() {
+  const names = document
+    .getElementById("nc-input")
+    .value.split("\n")
+    .map(v => v.trim())
+    .filter(Boolean);
+
+  ncGroups = ncGroupSimilar(names);
+  const container = document.getElementById("nc-groups");
+  container.innerHTML = "";
+
+  ncGroups.forEach((group, gi) => {
+    const div = document.createElement("div");
+    div.className = "nc-group";
+
+    div.innerHTML = `
+      <strong>Group ${gi + 1}</strong><br>
+      <label>
+        <input type="checkbox" id="nc-enable-${gi}">
+        Enable replacement
+      </label>
+      <div id="nc-body-${gi}"></div>
+    `;
+
+    const body = div.querySelector(`#nc-body-${gi}`);
+
+    group.forEach(name => {
+      body.innerHTML += `
+        <div>
+          <input type="checkbox" class="nc-apply-${gi}" value="${name}" checked>
+          <input type="radio" name="nc-correct-${gi}" value="${name}">
+          ${name}
+        </div>
+      `;
+    });
+
+    container.appendChild(div);
+  });
+}
+function ncApply() {
+  if (ncColumnIndex === null) return;
+
+  const replaceMap = {};
+
+  ncGroups.forEach((group, gi) => {
+    if (!document.getElementById(`nc-enable-${gi}`)?.checked) return;
+
+    const correct = document.querySelector(
+      `input[name="nc-correct-${gi}"]:checked`
+    );
+    if (!correct) return;
+
+    document
+      .querySelectorAll(`.nc-apply-${gi}:checked`)
+      .forEach(cb => {
+        replaceMap[ncNormalize(cb.value)] = correct.value;
+      });
+  });
+
+  csvData.forEach((row, i) => {
+    if (i === 0) return;
+    const val = row[ncColumnIndex];
+    if (!val) return;
+
+    const key = ncNormalize(val);
+    if (replaceMap[key]) {
+      row[ncColumnIndex] = replaceMap[key];
+    }
+  });
+
+  editor.value = csvData.map(r => r.join(", ")).join("\n");
+  renderCSV();
+  closeNameCleaner();
+  showToast("Column cleaned successfully");
 }
