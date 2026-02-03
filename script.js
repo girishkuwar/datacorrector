@@ -1117,7 +1117,7 @@ function ncSimilarity(a, b) {
   const dist = dp[b.length][a.length];
   return (1 - dist / Math.max(a.length, b.length)) * 100;
 }
-function ncGroupSimilar(names, threshold = 80) {
+async function ncGroupSimilar(names, threshold = 80) {
   const norm = names.map(ncNormalize);
   const parent = names.map((_, i) => i);
 
@@ -1128,11 +1128,18 @@ function ncGroupSimilar(names, threshold = 80) {
     if (ra !== rb) parent[rb] = ra;
   };
 
+  const CHUNK = 50; // tune this if needed
+
   for (let i = 0; i < names.length; i++) {
     for (let j = i + 1; j < names.length; j++) {
       if (ncSimilarity(norm[i], norm[j]) >= threshold) {
         union(i, j);
       }
+    }
+
+    // let browser breathe every CHUNK rows
+    if (i % CHUNK === 0) {
+      await new Promise(r => setTimeout(r, 0));
     }
   }
 
@@ -1147,14 +1154,17 @@ function ncGroupSimilar(names, threshold = 80) {
 
   return Array.from(map.values()).filter(g => g.length > 1);
 }
-function ncProcess() {
+
+async function ncProcess() {
+  showLoading();
   const names = document
     .getElementById("nc-input")
     .value.split("\n")
     .map(v => v.trim())
     .filter(Boolean);
 
-  ncGroups = ncGroupSimilar(names);
+  ncGroups =  await ncGroupSimilar(names);
+  hideLoading();
   const container = document.getElementById("nc-groups");
   container.innerHTML = "";
 
@@ -1164,28 +1174,46 @@ function ncProcess() {
 
     div.innerHTML = `
       <strong>Group ${gi + 1}</strong><br>
+
       <label>
         <input type="checkbox" id="nc-enable-${gi}">
         Enable replacement
       </label>
-      <div id="nc-body-${gi}"></div>
+
+      <div id="nc-body-${gi}" style="opacity:0.4; pointer-events:none; margin-top:6px;"></div>
     `;
 
     const body = div.querySelector(`#nc-body-${gi}`);
 
     group.forEach(name => {
       body.innerHTML += `
-        <div>
-          <input type="checkbox" class="nc-apply-${gi}" value="${name}" checked>
-          <input type="radio" name="nc-correct-${gi}" value="${name}">
-          ${name}
+        <div style="display:flex; gap:10px; align-items:center;">
+          <input type="checkbox" class="nc-apply-${gi}" value="${name}" checked disabled>
+
+          <input type="radio" name="nc-correct-${gi}" value="${name}" disabled>
+
+          <span>${name}</span>
         </div>
       `;
+    });
+
+    // toggle logic
+    const enableCheckbox = div.querySelector(`#nc-enable-${gi}`);
+    enableCheckbox.addEventListener("change", () => {
+      const enabled = enableCheckbox.checked;
+
+      body.style.opacity = enabled ? "1" : "0.4";
+      body.style.pointerEvents = enabled ? "auto" : "none";
+
+      body.querySelectorAll("input").forEach(input => {
+        input.disabled = !enabled;
+      });
     });
 
     container.appendChild(div);
   });
 }
+
 function ncApply() {
   if (ncColumnIndex === null) return;
 
