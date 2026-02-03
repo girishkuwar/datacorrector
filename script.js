@@ -49,7 +49,9 @@ editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
 const loadingIndicator = document.getElementById("loadingIndicator");
-const CleanarloadingIndicator = document.getElementById("CleanarloadingIndicator");
+const CleanarloadingIndicator = document.getElementById(
+  "CleanarloadingIndicator",
+);
 let toastTimer;
 
 // Blacklist state - stores blacklisted values per column
@@ -86,7 +88,6 @@ function CleanershowLoading() {
 function CleanerhideLoading() {
   CleanarloadingIndicator.classList.remove("show");
 }
-
 
 let csvData = [];
 let lastFoundIndex = -1; // Store the last found position
@@ -1086,8 +1087,8 @@ function openNameCleanerForColumn(colIndex) {
 
   const values = csvData
     .slice(1)
-    .map(r => r[colIndex])
-    .filter(v => v && v.trim() !== "");
+    .map((r) => r[colIndex])
+    .filter((v) => v && v.trim() !== "");
 
   ncOriginalLines = values;
 
@@ -1102,7 +1103,10 @@ function closeNameCleaner() {
   ncColumnIndex = null;
 }
 function ncNormalize(name) {
-  return name.toLowerCase().replace(/[^\p{L}]/gu, "").trim();
+  return name
+    .toLowerCase()
+    .replace(/[^\p{L}]/gu, "")
+    .trim();
 }
 function ncSimilarity(a, b) {
   if (!a || !b) return 0;
@@ -1116,11 +1120,7 @@ function ncSimilarity(a, b) {
       dp[i][j] =
         b[i - 1] === a[j - 1]
           ? dp[i - 1][j - 1]
-          : Math.min(
-              dp[i - 1][j] + 1,
-              dp[i][j - 1] + 1,
-              dp[i - 1][j - 1] + 1
-            );
+          : Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + 1);
     }
   }
 
@@ -1131,7 +1131,7 @@ async function ncGroupSimilar(names, threshold = 80) {
   const norm = names.map(ncNormalize);
   const parent = names.map((_, i) => i);
 
-  const find = x => parent[x] === x ? x : parent[x] = find(parent[x]);
+  const find = (x) => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   const union = (a, b) => {
     const ra = find(a);
     const rb = find(b);
@@ -1149,7 +1149,7 @@ async function ncGroupSimilar(names, threshold = 80) {
 
     // let browser breathe every CHUNK rows
     if (i % CHUNK === 0) {
-      await new Promise(r => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, 0));
     }
   }
 
@@ -1157,12 +1157,12 @@ async function ncGroupSimilar(names, threshold = 80) {
   names.forEach((n, i) => {
     const r = find(i);
     if (!map.has(r)) map.set(r, []);
-    if (!map.get(r).some(x => ncNormalize(x) === ncNormalize(n))) {
+    if (!map.get(r).includes(n)) {
       map.get(r).push(n);
     }
   });
 
-  return Array.from(map.values()).filter(g => g.length > 1);
+  return Array.from(map.values()).filter((g) => g.length > 1);
 }
 
 async function ncProcess() {
@@ -1170,10 +1170,10 @@ async function ncProcess() {
   const names = document
     .getElementById("nc-input")
     .value.split("\n")
-    .map(v => v.trim())
+    .map((v) => v.trim())
     .filter(Boolean);
 
-  ncGroups =  await ncGroupSimilar(names);
+  ncGroups = await ncGroupSimilar(names);
   CleanerhideLoading();
   const container = document.getElementById("nc-groups");
   container.innerHTML = "";
@@ -1195,7 +1195,7 @@ async function ncProcess() {
 
     const body = div.querySelector(`#nc-body-${gi}`);
 
-    group.forEach(name => {
+    group.forEach((name) => {
       body.innerHTML += `
         <div style="display:flex; gap:10px; align-items:center;">
           <input type="checkbox" class="nc-apply-${gi}" value="${name}" checked disabled>
@@ -1215,7 +1215,7 @@ async function ncProcess() {
       body.style.opacity = enabled ? "1" : "0.4";
       body.style.pointerEvents = enabled ? "auto" : "none";
 
-      body.querySelectorAll("input").forEach(input => {
+      body.querySelectorAll("input").forEach((input) => {
         input.disabled = !enabled;
       });
     });
@@ -1233,15 +1233,13 @@ function ncApply() {
     if (!document.getElementById(`nc-enable-${gi}`)?.checked) return;
 
     const correct = document.querySelector(
-      `input[name="nc-correct-${gi}"]:checked`
+      `input[name="nc-correct-${gi}"]:checked`,
     );
     if (!correct) return;
 
-    document
-      .querySelectorAll(`.nc-apply-${gi}:checked`)
-      .forEach(cb => {
-        replaceMap[ncNormalize(cb.value)] = correct.value;
-      });
+    document.querySelectorAll(`.nc-apply-${gi}:checked`).forEach((cb) => {
+      replaceMap[ncNormalize(cb.value)] = correct.value;
+    });
   });
 
   csvData.forEach((row, i) => {
@@ -1255,7 +1253,7 @@ function ncApply() {
     }
   });
 
-  editor.value = csvData.map(r => r.join(", ")).join("\n");
+  editor.value = csvData.map((r) => r.join(", ")).join("\n");
   renderCSV();
   closeNameCleaner();
   showToast("Column cleaned successfully");
