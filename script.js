@@ -834,15 +834,21 @@ function updateFileName(filePath) {
 }
 
 function replaceSpacesWithCommas() {
-  const text = editor.value;
-  // Replace one or more spaces between non-space characters with comma and space
-  // This handles: single space, double space, triple space all becoming: , (comma+space)
-  // Line breaks are preserved since they're not matched by the pattern
-  const result = text.replace(/(\S) +(\S)/g, "$1, $2");
+  const lines = editor.value.split(/\r?\n/);
+
+  const result = lines.map(line => {
+    // split by commas or spaces (any amount)
+    const parts = line.split(/[,\s]+/).filter(Boolean);
+    return parts.join(", ");
+  }).join("\n");
+
   editor.value = result;
   updateLineNumbers();
-  showToast("Spaces replaced with commas");
+  showToast("Names normalized");
 }
+
+
+
 
 function removeExtraSpaces() {
   const lines = editor.value.split("\n");
@@ -1081,6 +1087,7 @@ function copyColumnToClipboard(colIndex) {
 let ncColumnIndex = null;
 let ncOriginalLines = [];
 let ncGroups = [];
+let ncReplacements = {};
 
 function openNameCleanerForColumn(colIndex) {
   ncColumnIndex = colIndex;
@@ -1091,6 +1098,7 @@ function openNameCleanerForColumn(colIndex) {
     .filter((v) => v && v.trim() !== "");
 
   ncOriginalLines = values;
+  ncReplacements = {};
 
   document.getElementById("nc-input").value = values.join("\n");
   document.getElementById("nc-groups").innerHTML = "";
@@ -1167,6 +1175,7 @@ async function ncGroupSimilar(names, threshold = 80) {
 
 async function ncProcess() {
   CleanershowLoading();
+  ncReplacements = {};
   const names = document
     .getElementById("nc-input")
     .value.split("\n")
@@ -1183,62 +1192,101 @@ async function ncProcess() {
     div.className = "nc-group";
 
     div.innerHTML = `
-      <strong>Group ${gi + 1}</strong><br>
-
-      <label>
-        <input type="checkbox" id="nc-enable-${gi}">
-        Enable replacement
-      </label>
-
-      <div id="nc-body-${gi}" style="opacity:0.4; pointer-events:none; margin-top:6px;"></div>
+      <div class="nc-group-title">Group ${gi + 1}</div>
+      <div class="nc-name-pool" id="nc-pool-${gi}"></div>
+      <div id="nc-zones-${gi}"></div>
     `;
 
-    const body = div.querySelector(`#nc-body-${gi}`);
+    const pool = div.querySelector(`#nc-pool-${gi}`);
+    const zones = div.querySelector(`#nc-zones-${gi}`);
 
     group.forEach((name) => {
-      body.innerHTML += `
-        <div style="display:flex; gap:10px; align-items:center;">
-          <input type="checkbox" class="nc-apply-${gi}" value="${name}" checked disabled>
+      const chip = document.createElement("span");
+      chip.className = "nc-name-chip";
+      chip.textContent = name;
+      chip.draggable = true;
+      chip.dataset.name = name;
 
-          <input type="radio" name="nc-correct-${gi}" value="${name}" disabled>
+      chip.ondragstart = (e) => {
+        e.dataTransfer.setData("text/plain", name);
+      };
 
-          <span>${name}</span>
-        </div>
-      `;
-    });
+      chip.onclick = () => ncCreateCorrectZone(name, chip, zones, pool);
 
-    // toggle logic
-    const enableCheckbox = div.querySelector(`#nc-enable-${gi}`);
-    enableCheckbox.addEventListener("change", () => {
-      const enabled = enableCheckbox.checked;
-
-      body.style.opacity = enabled ? "1" : "0.4";
-      body.style.pointerEvents = enabled ? "auto" : "none";
-
-      body.querySelectorAll("input").forEach((input) => {
-        input.disabled = !enabled;
-      });
+      pool.appendChild(chip);
     });
 
     container.appendChild(div);
   });
 }
 
+function ncCreateCorrectZone(name, chip, zones, pool) {
+  if (zones.querySelector(`[data-correct="${name}"]`)) return;
+
+  chip.remove();
+
+  const zone = document.createElement("div");
+  zone.className = "nc-correct-zone";
+  zone.dataset.correct = name;
+  zone.dataset.poolId = pool.id;
+
+  zone.innerHTML = `
+    <div class="nc-correct-title" contenteditable="true">${name}</div>
+    <div class="nc-correct-items"></div>
+  `;
+
+  zone.ondragover = (e) => e.preventDefault();
+  zone.ondrop = (e) => {
+    const dragged = e.dataTransfer.getData("text/plain");
+    if (!dragged || dragged === name) return;
+
+    const draggedEl = document.querySelector(
+      `.nc-name-chip[data-name="${dragged}"]`,
+    );
+    if (draggedEl) draggedEl.remove();
+
+    const item = document.createElement("span");
+    item.dataset.name = dragged;
+    item.innerHTML = `
+      ${dragged}
+      <button class="nc-remove-item" title="Remove">❌</button>
+    `;
+    const removeBtn = item.querySelector(".nc-remove-item");
+    removeBtn.onclick = () => {
+      item.remove();
+      const poolEl = document.getElementById(zone.dataset.poolId);
+      if (!poolEl) return;
+      if (poolEl.querySelector(`.nc-name-chip[data-name="${dragged}"]`)) return;
+      const chip = document.createElement("span");
+      chip.className = "nc-name-chip";
+      chip.textContent = dragged;
+      chip.draggable = true;
+      chip.dataset.name = dragged;
+      chip.ondragstart = (ev) => {
+        ev.dataTransfer.setData("text/plain", dragged);
+      };
+      chip.onclick = () => ncCreateCorrectZone(dragged, chip, zones, poolEl);
+      poolEl.appendChild(chip);
+    };
+    zone.querySelector(".nc-correct-items").appendChild(item);
+  };
+
+  zones.appendChild(zone);
+}
+
 function ncApply() {
   if (ncColumnIndex === null) return;
 
   const replaceMap = {};
+  document.querySelectorAll(".nc-correct-zone").forEach((zone) => {
+    const titleEl = zone.querySelector(".nc-correct-title");
+    const correctName = titleEl ? titleEl.textContent.trim() : "";
+    if (!correctName) return;
 
-  ncGroups.forEach((group, gi) => {
-    if (!document.getElementById(`nc-enable-${gi}`)?.checked) return;
-
-    const correct = document.querySelector(
-      `input[name="nc-correct-${gi}"]:checked`,
-    );
-    if (!correct) return;
-
-    document.querySelectorAll(`.nc-apply-${gi}:checked`).forEach((cb) => {
-      replaceMap[ncNormalize(cb.value)] = correct.value;
+    zone.querySelectorAll(".nc-correct-items span").forEach((item) => {
+      const original = item.dataset.name || item.textContent;
+      if (!original) return;
+      replaceMap[ncNormalize(original)] = correctName;
     });
   });
 
@@ -1255,6 +1303,36 @@ function ncApply() {
 
   editor.value = csvData.map((r) => r.join(", ")).join("\n");
   renderCSV();
+  // ncExportMapping(replaceMap);
   closeNameCleaner();
   showToast("Column cleaned successfully");
+}
+
+function ncResetGroups() {
+  ncGroups = [];
+  ncReplacements = {};
+  const container = document.getElementById("nc-groups");
+  if (container) container.innerHTML = "";
+  const output = document.getElementById("nc-output");
+  if (output) output.value = "";
+}
+
+function ncExportMapping(replaceMap) {
+  const entries = Object.entries(replaceMap);
+  if (entries.length === 0) return;
+
+  const lines = ["incorrect_name,correct_name"];
+  entries.forEach(([incorrectNorm, correct]) => {
+    lines.push(`${incorrectNorm},${correct}`);
+  });
+
+  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "name-replacements.csv";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
