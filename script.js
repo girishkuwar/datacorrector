@@ -49,6 +49,7 @@ editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
 const toast = document.getElementById("toast");
 const loadingIndicator = document.getElementById("loadingIndicator");
+const CleanarloadingIndicator = document.getElementById("CleanarloadingIndicator");
 let toastTimer;
 
 // Blacklist state - stores blacklisted values per column
@@ -77,6 +78,15 @@ function showLoading() {
 function hideLoading() {
   loadingIndicator.classList.remove("show");
 }
+
+function CleanershowLoading() {
+  CleanarloadingIndicator.classList.add("show");
+}
+
+function CleanerhideLoading() {
+  CleanarloadingIndicator.classList.remove("show");
+}
+
 
 let csvData = [];
 let lastFoundIndex = -1; // Store the last found position
@@ -1156,7 +1166,7 @@ async function ncGroupSimilar(names, threshold = 80) {
 }
 
 async function ncProcess() {
-  showLoading();
+  CleanershowLoading();
   const names = document
     .getElementById("nc-input")
     .value.split("\n")
@@ -1164,7 +1174,7 @@ async function ncProcess() {
     .filter(Boolean);
 
   ncGroups =  await ncGroupSimilar(names);
-  hideLoading();
+  CleanerhideLoading();
   const container = document.getElementById("nc-groups");
   container.innerHTML = "";
 
