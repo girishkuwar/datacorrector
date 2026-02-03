@@ -1289,6 +1289,7 @@ function ncApply() {
       replaceMap[ncNormalize(original)] = correctName;
     });
   });
+  ncExportMappingJSON();
 
   csvData.forEach((row, i) => {
     if (i === 0) return;
@@ -1317,20 +1318,39 @@ function ncResetGroups() {
   if (output) output.value = "";
 }
 
-function ncExportMapping(replaceMap) {
-  const entries = Object.entries(replaceMap);
-  if (entries.length === 0) return;
+function ncExportMappingJSON() {
+  const result = [];
 
-  const lines = ["incorrect_name,correct_name"];
-  entries.forEach(([incorrectNorm, correct]) => {
-    lines.push(`${incorrectNorm},${correct}`);
+  document.querySelectorAll(".nc-correct-zone").forEach((zone) => {
+    const titleEl = zone.querySelector(".nc-correct-title");
+    const correctName = titleEl ? titleEl.textContent.trim() : "";
+    if (!correctName) return;
+
+    const incorrect = [];
+
+    zone.querySelectorAll(".nc-correct-items span").forEach((item) => {
+      const original = item.dataset.name || item.textContent.trim();
+      if (original) incorrect.push(original);
+    });
+
+    if (incorrect.length > 0) {
+      result.push({
+        correct_name: correctName,
+        incorrect_names: incorrect,
+      });
+    }
   });
 
-  const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+  if (result.length === 0) return;
+
+  const blob = new Blob([JSON.stringify(result, null, 2)], {
+    type: "application/json",
+  });
+
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "name-replacements.csv";
+  a.download = "name-replacements.json";
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
