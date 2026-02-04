@@ -1135,6 +1135,72 @@ function ncSimilarity(a, b) {
   const dist = dp[b.length][a.length];
   return (1 - dist / Math.max(a.length, b.length)) * 100;
 }
+
+function ncEscapeCss(value) {
+  if (window.CSS && typeof CSS.escape === "function") return CSS.escape(value);
+  return String(value).replace(/["\\]/g, "\\$&");
+}
+
+function ncLoadSavedMappings() {
+  const STORAGE_KEY = "nameCleanerReplacements";
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return {};
+
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return {};
+
+    const map = {};
+    parsed.forEach(({ correct_name, incorrect_names }) => {
+      if (!correct_name || !Array.isArray(incorrect_names)) return;
+      const key = ncNormalize(correct_name);
+      if (!key) return;
+      map[key] = {
+        correctName: correct_name,
+        incorrectSet: new Set(
+          incorrect_names.map((n) => ncNormalize(n)).filter(Boolean),
+        ),
+      };
+    });
+    return map;
+  } catch {
+    return {};
+  }
+}
+
+function ncAddItemToZone(zone, dragged, zones, pool) {
+  if (!dragged) return;
+  const itemsEl = zone.querySelector(".nc-correct-items");
+  if (!itemsEl) return;
+  if (Array.from(itemsEl.children).some((el) => el.dataset.name === dragged)) {
+    return;
+  }
+
+  const item = document.createElement("span");
+  item.dataset.name = dragged;
+  item.innerHTML = `
+      ${dragged}
+      <button class="nc-remove-item" title="Remove">âŒ</button>
+    `;
+  const removeBtn = item.querySelector(".nc-remove-item");
+  removeBtn.onclick = () => {
+    item.remove();
+    const poolEl = document.getElementById(zone.dataset.poolId);
+    if (!poolEl) return;
+    if (poolEl.querySelector(`.nc-name-chip[data-name="${ncEscapeCss(dragged)}"]`)) return;
+    const chip = document.createElement("span");
+    chip.className = "nc-name-chip";
+    chip.textContent = dragged;
+    chip.draggable = true;
+    chip.dataset.name = dragged;
+    chip.ondragstart = (ev) => {
+      ev.dataTransfer.setData("text/plain", dragged);
+    };
+    chip.onclick = () => ncCreateCorrectZone(dragged, chip, zones, poolEl);
+    poolEl.appendChild(chip);
+  };
+  itemsEl.appendChild(item);
+}
 async function ncGroupSimilar(names, threshold = 80) {
   const norm = names.map(ncNormalize);
   const parent = names.map((_, i) => i);
@@ -1176,6 +1242,7 @@ async function ncGroupSimilar(names, threshold = 80) {
 async function ncProcess() {
   CleanershowLoading();
   ncReplacements = {};
+  const savedMappings = ncLoadSavedMappings();
   const names = document
     .getElementById("nc-input")
     .value.split("\n")
@@ -1216,6 +1283,26 @@ async function ncProcess() {
       pool.appendChild(chip);
     });
 
+    const match = group.find((n) => savedMappings[ncNormalize(n)]);
+    if (match) {
+      const chip = pool.querySelector(
+        `.nc-name-chip[data-name="${ncEscapeCss(match)}"]`,
+      );
+      const zone = ncCreateCorrectZone(match, chip, zones, pool);
+      const saved = savedMappings[ncNormalize(match)];
+      if (zone && saved && saved.incorrectSet) {
+        group.forEach((name) => {
+          if (name === match) return;
+          if (!saved.incorrectSet.has(ncNormalize(name))) return;
+          const otherChip = pool.querySelector(
+            `.nc-name-chip[data-name="${ncEscapeCss(name)}"]`,
+          );
+          if (otherChip) otherChip.remove();
+          ncAddItemToZone(zone, name, zones, pool);
+        });
+      }
+    }
+
     container.appendChild(div);
   });
 }
@@ -1223,7 +1310,7 @@ async function ncProcess() {
 function ncCreateCorrectZone(name, chip, zones, pool) {
   if (zones.querySelector(`[data-correct="${name}"]`)) return;
 
-  chip.remove();
+  if (chip) chip.remove();
 
   const zone = document.createElement("div");
   zone.className = "nc-correct-zone";
@@ -1245,33 +1332,11 @@ function ncCreateCorrectZone(name, chip, zones, pool) {
     );
     if (draggedEl) draggedEl.remove();
 
-    const item = document.createElement("span");
-    item.dataset.name = dragged;
-    item.innerHTML = `
-      ${dragged}
-      <button class="nc-remove-item" title="Remove">❌</button>
-    `;
-    const removeBtn = item.querySelector(".nc-remove-item");
-    removeBtn.onclick = () => {
-      item.remove();
-      const poolEl = document.getElementById(zone.dataset.poolId);
-      if (!poolEl) return;
-      if (poolEl.querySelector(`.nc-name-chip[data-name="${dragged}"]`)) return;
-      const chip = document.createElement("span");
-      chip.className = "nc-name-chip";
-      chip.textContent = dragged;
-      chip.draggable = true;
-      chip.dataset.name = dragged;
-      chip.ondragstart = (ev) => {
-        ev.dataTransfer.setData("text/plain", dragged);
-      };
-      chip.onclick = () => ncCreateCorrectZone(dragged, chip, zones, poolEl);
-      poolEl.appendChild(chip);
-    };
-    zone.querySelector(".nc-correct-items").appendChild(item);
+    ncAddItemToZone(zone, dragged, zones, pool);
   };
 
   zones.appendChild(zone);
+  return zone;
 }
 
 function ncApply() {
@@ -1424,3 +1489,4 @@ function autorepairnames() {
   renderCSV();
   showToast(`Auto-repaired ${replaceCount} values`);
 }
+
