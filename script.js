@@ -1319,40 +1319,108 @@ function ncResetGroups() {
 }
 
 function ncExportMappingJSON() {
-  const result = [];
+  const STORAGE_KEY = "nameCleanerReplacements";
 
-  document.querySelectorAll(".nc-correct-zone").forEach((zone) => {
+  // Read existing data from localStorage
+  let existing = [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) existing = JSON.parse(raw);
+  } catch (e) {
+    existing = [];
+  }
+
+  // Convert existing array to a map for easy merging
+  const map = {};
+  existing.forEach(item => {
+    if (!item.correct_name) return;
+    map[item.correct_name] = new Set(item.incorrect_names || []);
+  });
+
+  // Collect current UI data
+  document.querySelectorAll(".nc-correct-zone").forEach(zone => {
     const titleEl = zone.querySelector(".nc-correct-title");
     const correctName = titleEl ? titleEl.textContent.trim() : "";
     if (!correctName) return;
 
-    const incorrect = [];
-
-    zone.querySelectorAll(".nc-correct-items span").forEach((item) => {
-      const original = item.dataset.name || item.textContent.trim();
-      if (original) incorrect.push(original);
-    });
-
-    if (incorrect.length > 0) {
-      result.push({
-        correct_name: correctName,
-        incorrect_names: incorrect,
-      });
+    if (!map[correctName]) {
+      map[correctName] = new Set();
     }
+
+    zone.querySelectorAll(".nc-correct-items span").forEach(item => {
+      const original = item.dataset.name || item.textContent.trim();
+      if (original) {
+        map[correctName].add(original);
+      }
+    });
   });
+
+  // Convert map back to array
+  const result = Object.entries(map).map(([correct_name, set]) => ({
+    correct_name,
+    incorrect_names: Array.from(set),
+  }));
 
   if (result.length === 0) return;
 
-  const blob = new Blob([JSON.stringify(result, null, 2)], {
-    type: "application/json",
+  // Save back to localStorage
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+}
+
+function autorepairnames() {
+  const STORAGE_KEY = "nameCleanerReplacements";
+
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) {
+    showToast("No saved name mappings found");
+    return;
+  }
+
+  let mappings;
+  try {
+    mappings = JSON.parse(raw);
+  } catch {
+    showToast("Invalid name mapping data");
+    return;
+  }
+
+  if (!Array.isArray(mappings) || mappings.length === 0) {
+    showToast("No valid name mappings");
+    return;
+  }
+
+  // Build normalized lookup: incorrect -> correct
+  const lookup = {};
+  mappings.forEach(({ correct_name, incorrect_names }) => {
+    if (!correct_name || !Array.isArray(incorrect_names)) return;
+
+    incorrect_names.forEach((name) => {
+      const key = ncNormalize(name);
+      if (key) lookup[key] = correct_name;
+    });
   });
 
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "name-replacements.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  let replaceCount = 0;
+
+  csvData.forEach((row, rowIndex) => {
+    if (rowIndex === 0) return; // skip header
+
+    row.forEach((cell, colIndex) => {
+      if (!cell) return;
+      const key = ncNormalize(cell);
+      if (lookup[key]) {
+        row[colIndex] = lookup[key];
+        replaceCount++;
+      }
+    });
+  });
+
+  if (replaceCount === 0) {
+    showToast("No names needed repair");
+    return;
+  }
+
+  editor.value = csvData.map((r) => r.join(", ")).join("\n");
+  renderCSV();
+  showToast(`Auto-repaired ${replaceCount} values`);
 }
