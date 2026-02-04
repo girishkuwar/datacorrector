@@ -6,6 +6,7 @@ const fileNameSpan = document.getElementById("fileName");
 
 const findText = document.getElementById("findText");
 const replaceText = document.getElementById("replaceText");
+const saveMappingToggle = document.getElementById("saveMappingToggle");
 const startMarkerInput = document.getElementById("startMarker");
 const endMarkerInput = document.getElementById("endMarker");
 
@@ -697,6 +698,7 @@ function replaceOne() {
         "end",
       );
       renderCSV();
+      saveFindReplaceMappingIfChecked();
       showToast("Text replaced");
       hideLoading();
     }, 100);
@@ -713,9 +715,42 @@ function replaceAll() {
     editor.value = editor.value.split(find).join(replace);
     const replacementCount = originalLength - 1;
     renderCSV();
+    saveFindReplaceMappingIfChecked();
     showToast(`Replaced ${replacementCount} occurrences`);
     hideLoading();
   }, 100);
+}
+
+function saveFindReplaceMappingIfChecked() {
+  if (!saveMappingToggle || !saveMappingToggle.checked) return;
+  const find = unescapeString(findText.value || "").trim();
+  const replace = unescapeString(replaceText.value || "").trim();
+  if (!find || !replace) return;
+
+  const STORAGE_KEY = "nameCleanerReplacements";
+  let existing = [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) existing = JSON.parse(raw);
+  } catch {
+    existing = [];
+  }
+
+  const map = {};
+  existing.forEach((item) => {
+    if (!item.correct_name) return;
+    map[item.correct_name] = new Set(item.incorrect_names || []);
+  });
+
+  if (!map[replace]) map[replace] = new Set();
+  map[replace].add(find);
+
+  const result = Object.entries(map).map(([correct_name, set]) => ({
+    correct_name,
+    incorrect_names: Array.from(set),
+  }));
+
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
 }
 
 function replaceBetweenMarkers() {
