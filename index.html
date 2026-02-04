@@ -58,18 +58,18 @@
       <input id="findText" placeholder="Find">
       <button onclick="findNext()">Find</button>
       <input id="replaceText" placeholder="Replace">
+      <button onclick="replaceAll()">Replace All</button>
+      <button onclick="replaceOne()">Replace</button>
       <label class="save-mapping-toggle">
         <input type="checkbox" id="saveMappingToggle">
         <span>Save mapping</span>
       </label>
-      <button onclick="replaceAll()">Replace All</button>
-      <button onclick="replaceOne()">Replace</button>
     </div>
-    <div class="marker-group">
+    <!-- <div class="marker-group">
       <input id="startMarker" class="marker-input" placeholder="Start marker">
       <input id="endMarker" class="marker-input" placeholder="End marker">
       <button onclick="replaceBetweenMarkers()">Replace Between Markers</button>
-    </div>
+    </div> -->
     <button onclick="autorepairnames()">Auto Repair Names</button>
     <span id="lineInfo" class="line-info"></span>
     <div id="loadingIndicator" class="loading-indicator">
@@ -101,7 +101,10 @@
 
 <div id="mappingManagerModal" class="modal">
   <div class="modal-content">
-    <h2>Manage Name Mappings</h2>
+    <div class="modal-header">
+      <h2>Manage Name Mappings</h2>
+      <button class="modal-close" onclick="closeNameMappingManager()">Close</button>
+    </div>
     <div class="mapping-toolbar">
       <button class="cleaner-button" onclick="nmAddMapping()">Add Mapping</button>
       <button class="cleaner-button" onclick="nmSaveMappings()">Save</button>
@@ -112,9 +115,6 @@
       <button class="nm-search-clear" type="button" onclick="nmClearSearch()">Clear</button>
     </div>
     <div id="nm-list"></div>
-    <div style="text-align:right;margin-top:10px;">
-      <button class="cleaner-button" onclick="closeNameMappingManager()">Close</button>
-    </div>
   </div>
 </div>
 

@@ -1565,7 +1565,7 @@ function nmAddMapping() {
   `;
   const delBtn = row.querySelector(".nm-delete");
   delBtn.onclick = () => row.remove();
-  list.appendChild(row);
+  list.prepend(row);
   nmApplySearch();
 }
 

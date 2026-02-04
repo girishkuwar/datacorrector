@@ -689,6 +689,25 @@ td.found, th.found {
   border-radius: 10px;
 }
 
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.modal-close {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 12px;
+  height: 32px;
+}
+
 .mapping-toolbar {
   display: flex;
   gap: 8px;
