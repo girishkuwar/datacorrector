@@ -147,6 +147,10 @@ if (window.electronAPI) {
   window.electronAPI.onFindAdvanced(() => {
     openAdvancedFind();
   });
+
+  window.electronAPI.onNameMappingsOpen(() => {
+    openNameMappingManager();
+  });
 }
 
 // Zoom state
@@ -1430,6 +1434,174 @@ function ncExportMappingJSON() {
 
   // Save back to localStorage
   localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+}
+
+function openNameMappingManager() {
+  const modal = document.getElementById("mappingManagerModal");
+  if (!modal) return;
+  nmRenderMappings(nmLoadMappingsArray());
+  modal.style.display = "block";
+}
+
+function closeNameMappingManager() {
+  const modal = document.getElementById("mappingManagerModal");
+  if (!modal) return;
+  modal.style.display = "none";
+}
+
+function nmLoadMappingsArray() {
+  const STORAGE_KEY = "nameCleanerReplacements";
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed;
+  } catch {
+    return [];
+  }
+}
+
+function nmRenderMappings(mappings) {
+  const list = document.getElementById("nm-list");
+  if (!list) return;
+  list.innerHTML = "";
+
+  if (!Array.isArray(mappings) || mappings.length === 0) {
+    nmAddMapping();
+    return;
+  }
+
+  mappings.forEach((m) => {
+    const row = document.createElement("div");
+    row.className = "nm-row";
+
+    row.innerHTML = `
+      <div>
+        <div class="nm-label">Correct name</div>
+        <input class="nm-input" type="text" value="">
+      </div>
+      <div>
+        <div class="nm-label">Incorrect names (one per line)</div>
+        <textarea class="nm-textarea"></textarea>
+      </div>
+      <div>
+        <div class="nm-label">&nbsp;</div>
+        <button class="nm-delete" type="button">Delete</button>
+      </div>
+    `;
+
+    const input = row.querySelector(".nm-input");
+    if (input) input.value = m.correct_name || "";
+    const textarea = row.querySelector(".nm-textarea");
+    if (textarea) {
+      textarea.value = Array.isArray(m.incorrect_names)
+        ? m.incorrect_names.join("\n")
+        : "";
+    }
+
+    const delBtn = row.querySelector(".nm-delete");
+    delBtn.onclick = () => row.remove();
+
+    list.appendChild(row);
+  });
+
+  nmApplySearch();
+}
+
+function nmAddMapping() {
+  const list = document.getElementById("nm-list");
+  if (!list) return;
+  const row = document.createElement("div");
+  row.className = "nm-row";
+  row.innerHTML = `
+    <div>
+      <div class="nm-label">Correct name</div>
+      <input class="nm-input" type="text" value="">
+    </div>
+    <div>
+      <div class="nm-label">Incorrect names (one per line)</div>
+      <textarea class="nm-textarea"></textarea>
+    </div>
+    <div>
+      <div class="nm-label">&nbsp;</div>
+      <button class="nm-delete" type="button">Delete</button>
+    </div>
+  `;
+  const delBtn = row.querySelector(".nm-delete");
+  delBtn.onclick = () => row.remove();
+  list.appendChild(row);
+  nmApplySearch();
+}
+
+function nmCollectMappings() {
+  const list = document.getElementById("nm-list");
+  if (!list) return [];
+  const rows = Array.from(list.querySelectorAll(".nm-row"));
+  const result = [];
+
+  rows.forEach((row) => {
+    const correctInput = row.querySelector(".nm-input");
+    const incorrectArea = row.querySelector(".nm-textarea");
+    const correct = correctInput ? correctInput.value.trim() : "";
+    if (!correct) return;
+    const rawIncorrect = incorrectArea ? incorrectArea.value : "";
+    const incorrect = rawIncorrect
+      .split(/\n|,/)
+      .map((v) => v.trim())
+      .filter(Boolean);
+    const deduped = Array.from(new Set(incorrect));
+    result.push({
+      correct_name: correct,
+      incorrect_names: deduped,
+    });
+  });
+
+  return result;
+}
+
+function nmSaveMappings() {
+  const STORAGE_KEY = "nameCleanerReplacements";
+  const result = nmCollectMappings();
+  if (result.length === 0) {
+    localStorage.removeItem(STORAGE_KEY);
+    showToast("Name mappings cleared");
+    return;
+  }
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(result));
+  showToast("Name mappings saved");
+}
+
+function nmReloadMappings() {
+  nmRenderMappings(nmLoadMappingsArray());
+}
+
+function nmApplySearch() {
+  const input = document.getElementById("nm-search-input");
+  const query = input ? input.value.trim().toLowerCase() : "";
+  const list = document.getElementById("nm-list");
+  if (!list) return;
+  const rows = Array.from(list.querySelectorAll(".nm-row"));
+
+  if (!query) {
+    rows.forEach((row) => (row.style.display = ""));
+    return;
+  }
+
+  rows.forEach((row) => {
+    const correctInput = row.querySelector(".nm-input");
+    const incorrectArea = row.querySelector(".nm-textarea");
+    const correct = correctInput ? correctInput.value.toLowerCase() : "";
+    const incorrect = incorrectArea ? incorrectArea.value.toLowerCase() : "";
+    const matches = correct.includes(query) || incorrect.includes(query);
+    row.style.display = matches ? "" : "none";
+  });
+}
+
+function nmClearSearch() {
+  const input = document.getElementById("nm-search-input");
+  if (input) input.value = "";
+  nmApplySearch();
 }
 
 function autorepairnames() {

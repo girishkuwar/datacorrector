@@ -95,6 +95,25 @@
   </div>
 </div>
 
+<div id="mappingManagerModal" class="modal">
+  <div class="modal-content">
+    <h2>Manage Name Mappings</h2>
+    <div class="mapping-toolbar">
+      <button class="cleaner-button" onclick="nmAddMapping()">Add Mapping</button>
+      <button class="cleaner-button" onclick="nmSaveMappings()">Save</button>
+      <button class="cleaner-button" onclick="nmReloadMappings()">Reload</button>
+    </div>
+    <div class="nm-search">
+      <input id="nm-search-input" class="nm-search-input" type="text" placeholder="Search correct or incorrect names..." oninput="nmApplySearch()">
+      <button class="nm-search-clear" type="button" onclick="nmClearSearch()">Clear</button>
+    </div>
+    <div id="nm-list"></div>
+    <div style="text-align:right;margin-top:10px;">
+      <button class="cleaner-button" onclick="closeNameMappingManager()">Close</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast">Copied to clipboard</div>
 
   <script src="script.js"></script>

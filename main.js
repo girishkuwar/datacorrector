@@ -151,6 +151,13 @@ function createMenu() {
             mainWindow.webContents.send('find:advanced');
           }
         },
+        {
+          label: 'Manage Name Mappings',
+          accelerator: 'CmdOrCtrl+Shift+M',
+          click: () => {
+            mainWindow.webContents.send('nameMappings:open');
+          }
+        },
         { type: 'separator' },
         {
           label: 'Replace Spaces with Commas',

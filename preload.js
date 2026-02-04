@@ -55,5 +55,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   onFindAdvanced: (callback) => {
     ipcRenderer.on('find:advanced', callback);
+  },
+
+  onNameMappingsOpen: (callback) => {
+    ipcRenderer.on('nameMappings:open', callback);
   }
 });
