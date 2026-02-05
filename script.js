@@ -33,6 +33,11 @@ const ROW_RANGE_STORAGE_KEY = "csvRowRange";
 let rowRangeStart = 1;
 let rowRangeEnd = 5000;
 
+// Background worker (heavy CSV operations)
+let csvWorker = null;
+let csvWorkerSeq = 0;
+const csvWorkerResolvers = new Map();
+
 // Modern find bar event listeners
 modernFindInput.addEventListener("input", updateModernFind);
 modernFindInput.addEventListener("keydown", (e) => {
@@ -286,6 +291,42 @@ function applyRowRange() {
   const range = normalizeRowRange(totalRows);
   updateRowRangeInfo(totalRows, range.start, range.end);
   renderTable();
+}
+
+function getCsvWorker() {
+  if (csvWorker) return csvWorker;
+  if (typeof Worker === "undefined") return null;
+
+  csvWorker = new Worker("worker.js");
+  csvWorker.onmessage = (e) => {
+    const { id, ok, result, error } = e.data || {};
+    if (!id || !csvWorkerResolvers.has(id)) return;
+    const { resolve, reject } = csvWorkerResolvers.get(id);
+    csvWorkerResolvers.delete(id);
+    if (ok) {
+      resolve(result);
+    } else {
+      reject(new Error(error || "Worker error"));
+    }
+  };
+  csvWorker.onerror = () => {
+    showToast("Background worker error");
+  };
+
+  return csvWorker;
+}
+
+function workerRequest(type, payload) {
+  const worker = getCsvWorker();
+  if (!worker) {
+    return Promise.reject(new Error("Worker not supported"));
+  }
+
+  const id = ++csvWorkerSeq;
+  worker.postMessage({ id, type, payload });
+  return new Promise((resolve, reject) => {
+    csvWorkerResolvers.set(id, { resolve, reject });
+  });
 }
 
 function getVisibleRows() {
@@ -841,20 +882,33 @@ function replaceOne() {
   }
 }
 
-function replaceAll() {
+async function replaceAll() {
   if (!findText.value) return;
   showLoading();
-  setTimeout(() => {
+  try {
     const find = unescapeString(findText.value);
     const replace = unescapeString(replaceText.value);
-    const originalLength = editor.value.split(find).length;
-    editor.value = editor.value.split(find).join(replace);
-    const replacementCount = originalLength - 1;
+    let result;
+
+    try {
+      result = await workerRequest("replaceAll", {
+        text: editor.value,
+        find,
+        replace,
+      });
+    } catch {
+      const originalLength = editor.value.split(find).length;
+      const newText = editor.value.split(find).join(replace);
+      result = { text: newText, count: originalLength - 1 };
+    }
+
+    editor.value = result.text;
     renderCSV();
     saveFindReplaceMappingIfChecked();
-    showToast(`Replaced ${replacementCount} occurrences`);
+    showToast(`Replaced ${result.count} occurrences`);
+  } finally {
     hideLoading();
-  }, 100);
+  }
 }
 
 function saveFindReplaceMappingIfChecked() {
@@ -1380,7 +1434,7 @@ function ncAddItemToZone(zone, dragged, zones, pool) {
   };
   itemsEl.appendChild(item);
 }
-async function ncGroupSimilar(names, threshold = 80) {
+async function ncGroupSimilarLocal(names, threshold = 80) {
   const norm = names.map(ncNormalize);
   const parent = names.map((_, i) => i);
 
@@ -1416,6 +1470,14 @@ async function ncGroupSimilar(names, threshold = 80) {
   });
 
   return Array.from(map.values()).filter((g) => g.length > 1);
+}
+
+async function ncGroupSimilar(names, threshold = 80) {
+  try {
+    return await workerRequest("groupSimilar", { names, threshold });
+  } catch {
+    return await ncGroupSimilarLocal(names, threshold);
+  }
 }
 
 async function ncProcess() {
@@ -1782,7 +1844,7 @@ function nmClearSearch() {
   nmApplySearch();
 }
 
-function autorepairnames() {
+async function autorepairnames() {
   showLoading();
 
   const STORAGE_KEY = "nameCleanerReplacements";
@@ -1790,6 +1852,7 @@ function autorepairnames() {
   const raw = localStorage.getItem(STORAGE_KEY);
   if (!raw) {
     showToast("No saved name mappings found");
+    hideLoading();
     return;
   }
 
@@ -1808,31 +1871,41 @@ function autorepairnames() {
     return;
   }
 
-  // Build normalized lookup: incorrect -> correct
-  const lookup = {};
-  mappings.forEach(({ correct_name, incorrect_names }) => {
-    if (!correct_name || !Array.isArray(incorrect_names)) return;
-
-    incorrect_names.forEach((name) => {
-      const key = ncNormalize(name);
-      if (key) lookup[key] = correct_name;
-    });
-  });
-
   let replaceCount = 0;
-
-  csvData.forEach((row, rowIndex) => {
-    if (rowIndex === 0) return; // skip header
-
-    row.forEach((cell, colIndex) => {
-      if (!cell) return;
-      const key = ncNormalize(cell);
-      if (lookup[key]) {
-        row[colIndex] = lookup[key];
-        replaceCount++;
-      }
+  try {
+    const result = await workerRequest("autoRepair", {
+      csvData,
+      mappings,
     });
-  });
+    if (result && Array.isArray(result.csvData)) {
+      csvData = result.csvData;
+    }
+    replaceCount = result && result.replaceCount ? result.replaceCount : 0;
+  } catch {
+    // Build normalized lookup: incorrect -> correct
+    const lookup = {};
+    mappings.forEach(({ correct_name, incorrect_names }) => {
+      if (!correct_name || !Array.isArray(incorrect_names)) return;
+
+      incorrect_names.forEach((name) => {
+        const key = ncNormalize(name);
+        if (key) lookup[key] = correct_name;
+      });
+    });
+
+    csvData.forEach((row, rowIndex) => {
+      if (rowIndex === 0) return; // skip header
+
+      row.forEach((cell, colIndex) => {
+        if (!cell) return;
+        const key = ncNormalize(cell);
+        if (lookup[key]) {
+          row[colIndex] = lookup[key];
+          replaceCount++;
+        }
+      });
+    });
+  }
 
   if (replaceCount === 0) {
     showToast("No names needed repair");
@@ -1842,8 +1915,15 @@ function autorepairnames() {
 
   editor.value = csvData.map((r) => r.join(", ")).join("\n");
   renderCSV();
-  showToast(`Auto-repaired ${replaceCount} values`);
-  alert(`Auto-repaired ${replaceCount} values.`);
   hideLoading();
+  requestAnimationFrame(() => {
+    showToast(`Auto-repaired ${replaceCount} values`);
+  });
+  if (findText) {
+    findText.focus();
+  } else {
+    editor.focus();
+  }
+  return;
 }
 

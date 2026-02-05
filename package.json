@@ -32,6 +32,7 @@
       "index.html",
       "style.css",
       "script.js",
+      "worker.js",
       "data.csv"
     ],
     "win": {
