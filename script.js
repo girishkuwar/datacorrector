@@ -1413,7 +1413,7 @@ function ncAddItemToZone(zone, dragged, zones, pool) {
   item.dataset.name = dragged;
   item.innerHTML = `
       ${dragged}
-      <button class="nc-remove-item" title="Remove">âŒ</button>
+      <button class="nc-remove-item" title="Remove">X</button>
     `;
   const removeBtn = item.querySelector(".nc-remove-item");
   removeBtn.onclick = () => {
@@ -1557,11 +1557,26 @@ function ncCreateCorrectZone(name, chip, zones, pool) {
   zone.className = "nc-correct-zone";
   zone.dataset.correct = name;
   zone.dataset.poolId = pool.id;
+  zone.dataset.original = name;
 
   zone.innerHTML = `
     <div class="nc-correct-title" contenteditable="true">${name}</div>
     <div class="nc-correct-items"></div>
   `;
+
+  const titleEl = zone.querySelector(".nc-correct-title");
+  if (titleEl) {
+    titleEl.addEventListener("blur", () => {
+      const newName = titleEl.textContent.trim();
+      const originalName = zone.dataset.original || "";
+      if (!newName || newName === originalName) return;
+
+      // Keep the original name as an incorrect alias for the new correct name.
+      ncAddItemToZone(zone, originalName, zones, pool);
+      zone.dataset.correct = newName;
+      zone.dataset.original = newName;
+    });
+  }
 
   zone.ondragover = (e) => e.preventDefault();
   zone.ondrop = (e) => {

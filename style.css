@@ -914,7 +914,7 @@ td.found, th.found {
 .nc-remove-item {
   margin-left: 6px;
   border: none;
-  background: transparent;
+  background: #285dd3;
   color: #fff;
   font-size: 11px;
   line-height: 1;
