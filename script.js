@@ -453,6 +453,15 @@ function applyFilters() {
     }
     return true;
   });
+
+  // When filters are active, show the full filtered result set.
+  if (Object.keys(filters).length > 0) {
+    rowRangeStart = 1;
+    rowRangeEnd = Math.max(1, filteredData.length - 1);
+    if (rowRangeStartInput) rowRangeStartInput.value = rowRangeStart;
+    if (rowRangeEndInput) rowRangeEndInput.value = rowRangeEnd;
+    saveRowRange();
+  }
   renderTable();
 }
 
