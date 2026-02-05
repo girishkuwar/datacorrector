@@ -25,6 +25,14 @@ const lineInfo = document.getElementById("lineInfo");
 let autoRefreshEnabled = false;
 const autoRefreshToggle = document.getElementById("autoRefreshToggle");
 
+// Row range controls (virtualized table rendering)
+const rowRangeStartInput = document.getElementById("rowRangeStart");
+const rowRangeEndInput = document.getElementById("rowRangeEnd");
+const rowRangeInfo = document.getElementById("rowRangeInfo");
+const ROW_RANGE_STORAGE_KEY = "csvRowRange";
+let rowRangeStart = 1;
+let rowRangeEnd = 5000;
+
 // Modern find bar event listeners
 modernFindInput.addEventListener("input", updateModernFind);
 modernFindInput.addEventListener("keydown", (e) => {
@@ -48,6 +56,16 @@ document.addEventListener("keydown", (e) => {
 editor.addEventListener("input", updateLineNumbers);
 editor.addEventListener("scroll", syncLineNumbers);
 editor.addEventListener("keyup", syncLineNumbers);
+if (rowRangeStartInput) {
+  rowRangeStartInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") applyRowRange();
+  });
+}
+if (rowRangeEndInput) {
+  rowRangeEndInput.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") applyRowRange();
+  });
+}
 const toast = document.getElementById("toast");
 const loadingIndicator = document.getElementById("loadingIndicator");
 const CleanarloadingIndicator = document.getElementById(
@@ -73,6 +91,7 @@ function saveBlacklist() {
 
 // Initialize blacklist on load
 loadBlacklist();
+loadRowRange();
 
 function showLoading() {
   loadingIndicator.classList.add("show");
@@ -197,6 +216,102 @@ function showToast(message = "Copied to clipboard") {
   toastTimer = setTimeout(() => {
     toast.classList.remove("show");
   }, 1500);
+}
+
+function loadRowRange() {
+  const raw = localStorage.getItem(ROW_RANGE_STORAGE_KEY);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && Number.isFinite(parsed.start)) {
+        rowRangeStart = Math.max(1, parseInt(parsed.start, 10));
+      }
+      if (parsed && Number.isFinite(parsed.end)) {
+        rowRangeEnd = Math.max(1, parseInt(parsed.end, 10));
+      }
+    } catch {
+      // ignore invalid storage
+    }
+  }
+
+  if (rowRangeStartInput) rowRangeStartInput.value = rowRangeStart;
+  if (rowRangeEndInput) rowRangeEndInput.value = rowRangeEnd;
+}
+
+function saveRowRange() {
+  localStorage.setItem(
+    ROW_RANGE_STORAGE_KEY,
+    JSON.stringify({ start: rowRangeStart, end: rowRangeEnd }),
+  );
+}
+
+function getActiveData() {
+  return Object.keys(filters).length > 0 ? filteredData : csvData;
+}
+
+function normalizeRowRange(totalRows) {
+  let start = rowRangeStart;
+  let end = rowRangeEnd;
+
+  if (rowRangeStartInput) start = parseInt(rowRangeStartInput.value, 10);
+  if (rowRangeEndInput) end = parseInt(rowRangeEndInput.value, 10);
+
+  if (!Number.isFinite(start) || start < 1) start = 1;
+  if (!Number.isFinite(end) || end < 1) end = totalRows > 0 ? totalRows : 1;
+  if (totalRows > 0 && end > totalRows) end = totalRows;
+  if (start > end) start = end;
+
+  rowRangeStart = start;
+  rowRangeEnd = end;
+
+  if (rowRangeStartInput) rowRangeStartInput.value = start;
+  if (rowRangeEndInput) rowRangeEndInput.value = end;
+
+  saveRowRange();
+  return { start, end };
+}
+
+function updateRowRangeInfo(totalRows, start, end) {
+  if (!rowRangeInfo) return;
+  if (!totalRows) {
+    rowRangeInfo.textContent = "0 rows";
+    return;
+  }
+  rowRangeInfo.textContent = `Showing ${start}-${end} of ${totalRows}`;
+}
+
+function applyRowRange() {
+  const dataToRender = getActiveData();
+  const totalRows = Math.max(0, dataToRender.length - 1);
+  const range = normalizeRowRange(totalRows);
+  updateRowRangeInfo(totalRows, range.start, range.end);
+  renderTable();
+}
+
+function getVisibleRows() {
+  const dataToRender = getActiveData();
+  const totalRows = Math.max(0, dataToRender.length - 1);
+  if (totalRows === 0) return [];
+
+  const range = normalizeRowRange(totalRows);
+  const startIndex = Math.max(1, range.start);
+  const endIndex = Math.min(totalRows, range.end);
+  if (startIndex > endIndex) return [];
+
+  const rows = [];
+  for (let i = startIndex; i <= endIndex; i++) {
+    const row = dataToRender[i];
+    if (!row) continue;
+
+    let actualRowIndex = i;
+    if (Object.keys(filters).length > 0) {
+      actualRowIndex = csvData.indexOf(row);
+    }
+
+    rows.push({ row, actualIndex: actualRowIndex });
+  }
+
+  return rows;
 }
 
 function parseCSV() {
@@ -369,17 +484,18 @@ function goToLine(lineIndex) {
 
 function renderTable() {
   table.innerHTML = "";
-  const dataToRender = Object.keys(filters).length > 0 ? filteredData : csvData;
+  const dataToRender = getActiveData();
+  if (dataToRender.length === 0) {
+    updateRowRangeInfo(0, 0, 0);
+    return;
+  }
 
-  dataToRender.forEach((row, displayRowIndex) => {
+  const totalRows = Math.max(0, dataToRender.length - 1);
+  const range = normalizeRowRange(totalRows);
+  updateRowRangeInfo(totalRows, range.start, range.end);
+
+  const renderRow = (row, displayRowIndex, actualRowIndex) => {
     const tr = document.createElement("tr");
-
-    // Find the actual row index in csvData
-    let actualRowIndex = displayRowIndex;
-    if (Object.keys(filters).length > 0) {
-      actualRowIndex = csvData.indexOf(row);
-    }
-
     tr.dataset.actualIndex = actualRowIndex;
     tr.dataset.displayIndex = displayRowIndex;
 
@@ -452,7 +568,28 @@ function renderTable() {
     });
 
     table.appendChild(tr);
-  });
+  };
+
+  // Header row
+  renderRow(dataToRender[0], 0, 0);
+
+  if (totalRows === 0) return;
+
+  const startIndex = Math.max(1, range.start);
+  const endIndex = Math.min(totalRows, range.end);
+  if (startIndex > endIndex) return;
+
+  for (let i = startIndex; i <= endIndex; i++) {
+    const row = dataToRender[i];
+    if (!row) continue;
+
+    let actualRowIndex = i;
+    if (Object.keys(filters).length > 0) {
+      actualRowIndex = csvData.indexOf(row);
+    }
+
+    renderRow(row, i, actualRowIndex);
+  }
 }
 
 function makeEditable(cell, rowIndex, colIndex) {
@@ -652,36 +789,35 @@ function highlightTableRow(lineNumber, searchText) {
   });
 
   // Find and highlight the matching cell in the table
-  const rows = table.querySelectorAll("tr");
-  if (lineNumber >= 0 && lineNumber < rows.length) {
-    const row = rows[lineNumber];
+  const row = table.querySelector(`tr[data-actual-index="${lineNumber}"]`);
+  if (!row) {
+    showToast("Row not in visible range");
+    return;
+  }
 
-    if (!row) return;
+  const cells = row.querySelectorAll("td, th");
 
-    const cells = row.querySelectorAll("td, th");
+  if (searchText === "") {
+    // If no search text, just highlight the entire row
+    cells.forEach((cell) => {
+      cell.classList.add("found");
+    });
 
-    if (searchText === "") {
-      // If no search text, just highlight the entire row
-      cells.forEach((cell) => {
+    // Scroll row into view
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+  } else {
+    // Highlight cells that contain the search text
+    let foundAny = false;
+    cells.forEach((cell) => {
+      if (cell.textContent.includes(searchText)) {
         cell.classList.add("found");
-      });
-
-      // Scroll row into view
-      row.scrollIntoView({ behavior: "smooth", block: "center" });
-    } else {
-      // Highlight cells that contain the search text
-      let foundAny = false;
-      cells.forEach((cell) => {
-        if (cell.textContent.includes(searchText)) {
-          cell.classList.add("found");
-          foundAny = true;
-        }
-      });
-
-      if (foundAny) {
-        // Scroll to the first found cell
-        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        foundAny = true;
       }
+    });
+
+    if (foundAny) {
+      // Scroll to the first found cell
+      row.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }
 }
@@ -1127,13 +1263,16 @@ let ncColumnIndex = null;
 let ncOriginalLines = [];
 let ncGroups = [];
 let ncReplacements = {};
+let ncTargetRowIndices = [];
 
 function openNameCleanerForColumn(colIndex) {
   ncColumnIndex = colIndex;
 
-  const values = csvData
-    .slice(1)
-    .map((r) => r[colIndex])
+  const visibleRows = getVisibleRows();
+  ncTargetRowIndices = visibleRows.map((r) => r.actualIndex);
+
+  const values = visibleRows
+    .map((r) => r.row[colIndex])
     .filter((v) => v && v.trim() !== "");
 
   ncOriginalLines = values;
@@ -1148,6 +1287,7 @@ function openNameCleanerForColumn(colIndex) {
 function closeNameCleaner() {
   document.getElementById("nameCleanerModal").style.display = "none";
   ncColumnIndex = null;
+  ncTargetRowIndices = [];
 }
 function ncNormalize(name) {
   return name
@@ -1397,6 +1537,9 @@ function ncApply() {
 
   csvData.forEach((row, i) => {
     if (i === 0) return;
+    if (ncTargetRowIndices.length > 0 && !ncTargetRowIndices.includes(i)) {
+      return;
+    }
     const val = row[ncColumnIndex];
     if (!val) return;
 
@@ -1640,6 +1783,8 @@ function nmClearSearch() {
 }
 
 function autorepairnames() {
+  showLoading();
+
   const STORAGE_KEY = "nameCleanerReplacements";
 
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -1653,11 +1798,13 @@ function autorepairnames() {
     mappings = JSON.parse(raw);
   } catch {
     showToast("Invalid name mapping data");
+    hideLoading();
     return;
   }
 
   if (!Array.isArray(mappings) || mappings.length === 0) {
     showToast("No valid name mappings");
+    hideLoading();
     return;
   }
 
@@ -1689,11 +1836,14 @@ function autorepairnames() {
 
   if (replaceCount === 0) {
     showToast("No names needed repair");
+    hideLoading();
     return;
   }
 
   editor.value = csvData.map((r) => r.join(", ")).join("\n");
   renderCSV();
   showToast(`Auto-repaired ${replaceCount} values`);
+  alert(`Auto-repaired ${replaceCount} values.`);
+  hideLoading();
 }
 

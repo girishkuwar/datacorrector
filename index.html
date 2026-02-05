@@ -27,6 +27,14 @@
             <button id="manageBlacklistBtn" onclick="toggleBlacklistPanel()" class="blacklist-button">🚫 Blacklist</button>
           </div>
         </div>
+        <div class="range-controls">
+          <span class="range-label">Show rows</span>
+          <input id="rowRangeStart" type="number" min="1" value="1">
+          <span class="range-sep">to</span>
+          <input id="rowRangeEnd" type="number" min="1" value="5000">
+          <button id="applyRangeBtn" onclick="applyRowRange()">Apply</button>
+          <span id="rowRangeInfo" class="range-info"></span>
+        </div>
         <div id="blacklistPanel" class="blacklist-panel" style="display:none;">
           <div class="blacklist-header">
             <h4>Manage Blacklist</h4>
