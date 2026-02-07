@@ -1232,7 +1232,10 @@ function refreshZeroWidthReport() {
     const hasDupMatra = DUP_DEVANAGARI_MATRA_TEST.test(line);
     if (hasZeroWidth || hasDupMatra) {
       const lineNumber = i + 1;
-      reportLines.push(`${lineNumber}: ${line}`);
+      const tags = [];
+      if (hasZeroWidth) tags.push("ZW");
+      if (hasDupMatra) tags.push("DM");
+      reportLines.push(`[${tags.join("+")}] ${lineNumber}: ${line}`);
       const zwMatches = line.match(ZERO_WIDTH_REGEX);
       if (zwMatches) totalZeroWidth += zwMatches.length;
       const dmMatches = line.match(DUP_DEVANAGARI_MATRA_REGEX);
@@ -1245,7 +1248,7 @@ function refreshZeroWidthReport() {
   if (correctionEl) correctionEl.value = reportText;
 
   if (infoEl) {
-    infoEl.textContent = `Lines flagged: ${reportLines.length}. Zero-width chars: ${totalZeroWidth}. Duplicate Devanagari vowel signs: ${totalDupMatra}.`;
+    infoEl.textContent = `Lines flagged: ${reportLines.length}. ZW lines: ${reportLines.filter(l => l.startsWith("[ZW") || l.startsWith("[ZW+")).length}. DM lines: ${reportLines.filter(l => l.startsWith("[DM") || l.startsWith("[ZW+DM")).length}. ZW chars: ${totalZeroWidth}. Duplicate matras: ${totalDupMatra}.`;
   }
 }
 
@@ -1275,16 +1278,6 @@ function applyZeroWidthCorrections() {
   showToast(`Applied ${applied} line update(s)`);
 }
 
-function removeZeroWidthChars() {
-  if (!editor.value) return;
-  const before = editor.value;
-  editor.value = editor.value.replace(ZERO_WIDTH_REGEX, "");
-  renderCSV();
-  refreshZeroWidthReport();
-
-  const removed = before.length - editor.value.length;
-  showToast(removed > 0 ? `Removed ${removed} zero-width character(s)` : "No zero-width characters found");
-}
 
 function findNext2() {
   if (modernFindMatches.length === 0) return;
