@@ -1202,6 +1202,9 @@ function setModernFindMatches(matches, label) {
 
 const ZERO_WIDTH_REGEX = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
 const ZERO_WIDTH_TEST = /[\u200B\u200C\u200D\u2060\uFEFF]/;
+const DEV_MATRA = "[\\u093E\\u093F\\u0940\\u0941\\u0942\\u0943\\u0944\\u0945\\u0946\\u0947\\u0948\\u0949\\u094A\\u094B\\u094C]";
+const DUP_DEVANAGARI_MATRA_REGEX = new RegExp(`${DEV_MATRA}${DEV_MATRA}`, "g");
+const DUP_DEVANAGARI_MATRA_TEST = new RegExp(`${DEV_MATRA}{2}`);
 
 function openZeroWidthModal() {
   refreshZeroWidthReport();
@@ -1221,14 +1224,19 @@ function refreshZeroWidthReport() {
 
   const lines = (editor.value || "").split("\n");
   const reportLines = [];
-  let totalChars = 0;
+  let totalZeroWidth = 0;
+  let totalDupMatra = 0;
 
   lines.forEach((line, i) => {
-    if (ZERO_WIDTH_TEST.test(line)) {
+    const hasZeroWidth = ZERO_WIDTH_TEST.test(line);
+    const hasDupMatra = DUP_DEVANAGARI_MATRA_TEST.test(line);
+    if (hasZeroWidth || hasDupMatra) {
       const lineNumber = i + 1;
       reportLines.push(`${lineNumber}: ${line}`);
-      const matches = line.match(ZERO_WIDTH_REGEX);
-      if (matches) totalChars += matches.length;
+      const zwMatches = line.match(ZERO_WIDTH_REGEX);
+      if (zwMatches) totalZeroWidth += zwMatches.length;
+      const dmMatches = line.match(DUP_DEVANAGARI_MATRA_REGEX);
+      if (dmMatches) totalDupMatra += dmMatches.length;
     }
   });
 
@@ -1237,7 +1245,7 @@ function refreshZeroWidthReport() {
   if (correctionEl) correctionEl.value = reportText;
 
   if (infoEl) {
-    infoEl.textContent = `Lines with zero-width characters: ${reportLines.length}. Total zero-width characters: ${totalChars}.`;
+    infoEl.textContent = `Lines flagged: ${reportLines.length}. Zero-width chars: ${totalZeroWidth}. Duplicate Devanagari vowel signs: ${totalDupMatra}.`;
   }
 }
 
