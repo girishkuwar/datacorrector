@@ -18,6 +18,7 @@ const findCounter = document.getElementById("findCounter");
 // Modern find state
 let modernFindMatches = [];
 let modernFindCurrentIndex = -1;
+let suppressModernFindInput = false;
 let activeCleanColumnIndex = null;
 const lineInfo = document.getElementById("lineInfo");
 
@@ -1147,6 +1148,7 @@ function closeFindBar() {
 }
 
 function updateModernFind() {
+  if (suppressModernFindInput) return;
   const searchText = modernFindInput.value;
   modernFindMatches = [];
   modernFindCurrentIndex = -1;
@@ -1177,6 +1179,103 @@ function updateModernFind() {
   } else {
     findCounter.textContent = "0/0";
   }
+}
+
+function setModernFindMatches(matches, label) {
+  modernFindMatches = matches;
+  modernFindCurrentIndex = matches.length ? 0 : -1;
+  modernFindBar.classList.add("show");
+
+  if (typeof label === "string") {
+    suppressModernFindInput = true;
+    modernFindInput.value = label;
+    suppressModernFindInput = false;
+  }
+
+  if (matches.length > 0) {
+    selectMatch(0);
+    findCounter.textContent = `1/${matches.length}`;
+  } else {
+    findCounter.textContent = "0/0";
+  }
+}
+
+const ZERO_WIDTH_REGEX = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
+const ZERO_WIDTH_TEST = /[\u200B\u200C\u200D\u2060\uFEFF]/;
+
+function openZeroWidthModal() {
+  refreshZeroWidthReport();
+  const modal = document.getElementById("zeroWidthModal");
+  if (modal) modal.style.display = "block";
+}
+
+function closeZeroWidthModal() {
+  const modal = document.getElementById("zeroWidthModal");
+  if (modal) modal.style.display = "none";
+}
+
+function refreshZeroWidthReport() {
+  const reportEl = document.getElementById("zwc-report");
+  const correctionEl = document.getElementById("zwc-correction");
+  const infoEl = document.getElementById("zwc-info");
+
+  const lines = (editor.value || "").split("\n");
+  const reportLines = [];
+  let totalChars = 0;
+
+  lines.forEach((line, i) => {
+    if (ZERO_WIDTH_TEST.test(line)) {
+      const lineNumber = i + 1;
+      reportLines.push(`${lineNumber}: ${line}`);
+      const matches = line.match(ZERO_WIDTH_REGEX);
+      if (matches) totalChars += matches.length;
+    }
+  });
+
+  const reportText = reportLines.join("\n");
+  if (reportEl) reportEl.value = reportText;
+  if (correctionEl) correctionEl.value = reportText;
+
+  if (infoEl) {
+    infoEl.textContent = `Lines with zero-width characters: ${reportLines.length}. Total zero-width characters: ${totalChars}.`;
+  }
+}
+
+function applyZeroWidthCorrections() {
+  const correctionEl = document.getElementById("zwc-correction");
+  if (!correctionEl) return;
+
+  const lines = (editor.value || "").split("\n");
+  const updates = correctionEl.value.split("\n");
+  let applied = 0;
+
+  updates.forEach((entry) => {
+    const idx = entry.indexOf(":");
+    if (idx === -1) return;
+    const lineNumber = parseInt(entry.slice(0, idx).trim(), 10);
+    if (!Number.isFinite(lineNumber) || lineNumber < 1 || lineNumber > lines.length) {
+      return;
+    }
+    const newText = entry.slice(idx + 1).trimStart();
+    lines[lineNumber - 1] = newText;
+    applied++;
+  });
+
+  editor.value = lines.join("\n");
+  renderCSV();
+  refreshZeroWidthReport();
+  showToast(`Applied ${applied} line update(s)`);
+}
+
+function removeZeroWidthChars() {
+  if (!editor.value) return;
+  const before = editor.value;
+  editor.value = editor.value.replace(ZERO_WIDTH_REGEX, "");
+  renderCSV();
+  refreshZeroWidthReport();
+
+  const removed = before.length - editor.value.length;
+  showToast(removed > 0 ? `Removed ${removed} zero-width character(s)` : "No zero-width characters found");
 }
 
 function findNext2() {

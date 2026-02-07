@@ -79,6 +79,7 @@
       <button onclick="replaceBetweenMarkers()">Replace Between Markers</button>
     </div> -->
     <button onclick="autorepairnames()">Auto Repair Names</button>
+    <button onclick="openZeroWidthModal()">Zero-Width</button>
     <span id="lineInfo" class="line-info"></span>
     <div id="loadingIndicator" class="loading-indicator">
       <span class="spinner"></span> Processing...
@@ -126,6 +127,31 @@
     </div>
     <div id="nm-issues" class="nm-issues" style="display:none;"></div>
     <div id="nm-list"></div>
+  </div>
+</div>
+
+<div id="zeroWidthModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h2>Zero-Width Characters</h2>
+      <button class="modal-close" onclick="closeZeroWidthModal()">Close</button>
+    </div>
+    <div id="zwc-info" class="zwc-info"></div>
+    <div class="zwc-columns">
+      <div class="zwc-column">
+        <div class="zwc-label">Found lines (read-only)</div>
+        <textarea id="zwc-report" class="zwc-textarea" readonly></textarea>
+      </div>
+      <div class="zwc-column">
+        <div class="zwc-label">Correction textarea</div>
+        <textarea id="zwc-correction" class="zwc-textarea" placeholder="Edit lines here if needed. Format: lineNumber: line text"></textarea>
+      </div>
+    </div>
+    <div class="zwc-actions">
+      <button class="cleaner-button" onclick="refreshZeroWidthReport()">Refresh</button>
+      <button class="cleaner-button" onclick="applyZeroWidthCorrections()">Apply Correction</button>
+      <button class="cleaner-button" onclick="removeZeroWidthChars()">Remove Zero-Width</button>
+    </div>
   </div>
 </div>
 
