@@ -1261,13 +1261,17 @@ function applyZeroWidthCorrections() {
   let applied = 0;
 
   updates.forEach((entry) => {
-    const idx = entry.indexOf(":");
-    if (idx === -1) return;
-    const lineNumber = parseInt(entry.slice(0, idx).trim(), 10);
-    if (!Number.isFinite(lineNumber) || lineNumber < 1 || lineNumber > lines.length) {
+    const match = entry.match(/^\s*(?:\[[^\]]+\]\s*)?(\d+)\s*:\s*(.*)$/);
+    if (!match) return;
+    const lineNumber = parseInt(match[1], 10);
+    if (
+      !Number.isFinite(lineNumber) ||
+      lineNumber < 1 ||
+      lineNumber > lines.length
+    ) {
       return;
     }
-    const newText = entry.slice(idx + 1).trimStart();
+    const newText = match[2];
     lines[lineNumber - 1] = newText;
     applied++;
   });
