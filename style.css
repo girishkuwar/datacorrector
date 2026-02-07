@@ -795,6 +795,25 @@ td.found, th.found {
   gap: 10px;
 }
 
+.nm-issues {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  color: #7c2d12;
+  border-radius: 8px;
+  padding: 10px;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.nm-issues-title {
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.nm-issues-item {
+  margin-bottom: 6px;
+}
+
 .nm-row {
   display: grid;
   grid-template-columns: 200px 1fr 90px;

@@ -1798,6 +1798,108 @@ function nmAddMapping() {
   nmApplySearch();
 }
 
+function nmSortMappings() {
+  const mappings = nmCollectMappings();
+  if (!mappings.length) {
+    showToast("No mappings to sort");
+    return;
+  }
+
+  mappings.forEach((m) => {
+    if (!Array.isArray(m.incorrect_names)) return;
+    m.incorrect_names = m.incorrect_names
+      .map((n) => n.trim())
+      .filter(Boolean)
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
+  });
+
+  mappings.sort((a, b) =>
+    a.correct_name.localeCompare(b.correct_name, undefined, {
+      sensitivity: "base",
+    }),
+  );
+
+  nmRenderMappings(mappings);
+  showToast("Mappings sorted A-Z");
+}
+
+function nmFixIncorrectNames() {
+  const mappings = nmCollectMappings();
+  if (!mappings.length) {
+    showToast("No mappings to fix");
+    return;
+  }
+
+  const issues = [];
+  const correctMap = new Map();
+
+  mappings.forEach((m, index) => {
+    const correctNorm = ncNormalize(m.correct_name);
+    if (correctNorm) {
+      if (!correctMap.has(correctNorm)) correctMap.set(correctNorm, []);
+      correctMap.get(correctNorm).push({ index, name: m.correct_name });
+    }
+  });
+
+  mappings.forEach((m, index) => {
+    const correctNorm = ncNormalize(m.correct_name);
+    const seen = new Set();
+    const duplicates = [];
+
+    (m.incorrect_names || []).forEach((name) => {
+      const trimmed = name.trim();
+      const norm = ncNormalize(trimmed);
+      if (!norm) return;
+      if (seen.has(norm)) {
+        duplicates.push(trimmed);
+      } else {
+        seen.add(norm);
+      }
+      if (correctNorm && norm === correctNorm) return;
+
+      const correctHits = correctMap.get(norm) || [];
+      const otherGroupCorrects = correctHits
+        .filter((c) => c.index !== index)
+        .map((c) => c.name);
+      if (otherGroupCorrects.length > 0) {
+        issues.push(
+          `"${trimmed}" is incorrect under "${m.correct_name}" but is a correct name in: ${Array.from(
+            new Set(otherGroupCorrects),
+          ).join(", ")}`,
+        );
+      }
+    });
+
+    if (duplicates.length > 0) {
+      issues.push(
+        `Duplicate incorrect entries in "${m.correct_name}": ${duplicates.join(
+          ", ",
+        )}`,
+      );
+    }
+  });
+
+  nmShowIssues(issues);
+}
+
+function nmShowIssues(issues) {
+  const box = document.getElementById("nm-issues");
+  if (!box) return;
+  if (!issues.length) {
+    box.style.display = "none";
+    showToast("No issues found");
+    return;
+  }
+
+  const items = issues.map((i) => `<div class="nm-issues-item">${i}</div>`);
+  box.innerHTML = `
+    <div class="nm-issues-title">Issues found (${issues.length})</div>
+    ${items.join("")}
+  `;
+  box.style.display = "block";
+  showToast("Issues listed above");
+}
+
 function nmCollectMappings() {
   const list = document.getElementById("nm-list");
   if (!list) return [];

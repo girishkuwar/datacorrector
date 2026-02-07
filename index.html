@@ -115,6 +115,8 @@
     </div>
     <div class="mapping-toolbar">
       <button class="cleaner-button" onclick="nmAddMapping()">Add Mapping</button>
+      <button class="cleaner-button" onclick="nmSortMappings()">Sort A-Z</button>
+      <button class="cleaner-button" onclick="nmFixIncorrectNames()">Fix Incorrect Names</button>
       <button class="cleaner-button" onclick="nmSaveMappings()">Save</button>
       <button class="cleaner-button" onclick="nmReloadMappings()">Reload</button>
     </div>
@@ -122,6 +124,7 @@
       <input id="nm-search-input" class="nm-search-input" type="text" placeholder="Search correct or incorrect names..." oninput="nmApplySearch()">
       <button class="nm-search-clear" type="button" onclick="nmClearSearch()">Clear</button>
     </div>
+    <div id="nm-issues" class="nm-issues" style="display:none;"></div>
     <div id="nm-list"></div>
   </div>
 </div>
