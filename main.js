@@ -57,6 +57,12 @@ function registerGlobalShortcuts() {
   globalShortcut.register('CmdOrCtrl+Shift+E', () => {
     mainWindow.webContents.send('edit:removeExtraSpaces');
   });
+
+  // Fullscreen toggle
+  globalShortcut.register('F11', () => {
+    if (!mainWindow) return;
+    mainWindow.setFullScreen(!mainWindow.isFullScreen());
+  });
 }
 
 app.on('ready', () => {
@@ -201,6 +207,14 @@ function createMenu() {
           accelerator: 'CmdOrCtrl+0',
           click: () => {
             mainWindow.webContents.send('zoom:reset');
+          }
+        }
+        ,
+        {
+          label: 'Toggle Full Screen',
+          accelerator: 'F11',
+          click: () => {
+            mainWindow.setFullScreen(!mainWindow.isFullScreen());
           }
         }
       ]

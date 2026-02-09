@@ -22,6 +22,11 @@
               <input type="checkbox" id="autoRefreshToggle" onchange="toggleAutoRefresh()">
               <span class="toggle-label">Auto Refresh</span>
             </label>
+            <label class="theme-toggle">
+              <input type="checkbox" id="themeToggle" onchange="toggleTheme()">
+              <span class="theme-switch" aria-hidden="true"></span>
+              <span class="toggle-label">Dark Mode</span>
+            </label>
             <button id="refreshBtn" onclick="renderCSV()" class="refresh-button">⟳ Refresh</button>
             <button id="clearFilters" onclick="clearAllFilters()">Clear All</button>
             <button id="manageBlacklistBtn" onclick="toggleBlacklistPanel()" class="blacklist-button">🚫 Blacklist</button>
@@ -159,3 +164,4 @@
   <script src="script.js"></script>
 </body>
 </html>
+

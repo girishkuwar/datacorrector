@@ -25,6 +25,8 @@ const lineInfo = document.getElementById("lineInfo");
 // Auto-refresh state
 let autoRefreshEnabled = false;
 const autoRefreshToggle = document.getElementById("autoRefreshToggle");
+const themeToggle = document.getElementById("themeToggle");
+const THEME_STORAGE_KEY = "csvEditorTheme";
 
 // Row range controls (virtualized table rendering)
 const rowRangeStartInput = document.getElementById("rowRangeStart");
@@ -98,6 +100,7 @@ function saveBlacklist() {
 // Initialize blacklist on load
 loadBlacklist();
 loadRowRange();
+loadTheme();
 
 function showLoading() {
   loadingIndicator.classList.add("show");
@@ -1462,6 +1465,25 @@ function ncNormalize(name) {
     .toLowerCase()
     .replace(/[^\p{L}\p{M}]/gu, "")
     .trim();
+}
+
+function applyTheme(theme) {
+  const nextTheme = theme === "dark" ? "dark" : "light";
+  document.body.dataset.theme = nextTheme;
+  if (themeToggle) themeToggle.checked = nextTheme === "dark";
+  localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+}
+
+function loadTheme() {
+  const saved = localStorage.getItem(THEME_STORAGE_KEY);
+  const prefersDark = window.matchMedia &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(saved || (prefersDark ? "dark" : "light"));
+}
+
+function toggleTheme() {
+  const current = document.body.dataset.theme === "dark" ? "dark" : "light";
+  applyTheme(current === "dark" ? "light" : "dark");
 }
 function ncSimilarity(a, b) {
   if (!a || !b) return 0;
