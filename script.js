@@ -1458,8 +1458,9 @@ function closeNameCleaner() {
 }
 function ncNormalize(name) {
   return name
+    .normalize("NFC")
     .toLowerCase()
-    .replace(/[^\p{L}]/gu, "")
+    .replace(/[^\p{L}\p{M}]/gu, "")
     .trim();
 }
 function ncSimilarity(a, b) {
@@ -2114,12 +2115,18 @@ async function autorepairnames() {
   } catch {
     // Build normalized lookup: incorrect -> correct
     const lookup = {};
+    const inlinePairs = [];
     mappings.forEach(({ correct_name, incorrect_names }) => {
       if (!correct_name || !Array.isArray(incorrect_names)) return;
+      const correctRaw = String(correct_name).normalize("NFC");
 
       incorrect_names.forEach((name) => {
         const key = ncNormalize(name);
         if (key) lookup[key] = correct_name;
+        const incorrectRaw = String(name).normalize("NFC");
+        if (incorrectRaw) {
+          inlinePairs.push([incorrectRaw, correctRaw]);
+        }
       });
     });
 
@@ -2131,6 +2138,23 @@ async function autorepairnames() {
         const key = ncNormalize(cell);
         if (lookup[key]) {
           row[colIndex] = lookup[key];
+          replaceCount++;
+          return;
+        }
+
+        const cellNfc = String(cell).normalize("NFC");
+        let nextCell = cellNfc;
+        let changed = false;
+        inlinePairs.forEach(([incorrectRaw, correctRaw]) => {
+          if (!incorrectRaw) return;
+          if (nextCell.includes(incorrectRaw)) {
+            nextCell = nextCell.split(incorrectRaw).join(correctRaw);
+            changed = true;
+          }
+        });
+
+        if (changed && nextCell !== cell) {
+          row[colIndex] = nextCell;
           replaceCount++;
         }
       });
