@@ -2168,9 +2168,44 @@ async function autorepairnames() {
         let nextCell = cellNfc;
         let changed = false;
         inlinePairs.forEach(([incorrectRaw, correctRaw]) => {
-          if (!incorrectRaw) return;
-          if (nextCell.includes(incorrectRaw)) {
-            nextCell = nextCell.split(incorrectRaw).join(correctRaw);
+          if (!incorrectRaw || incorrectRaw === correctRaw) return;
+          if (!nextCell.includes(incorrectRaw)) return;
+
+          const incorrectLen = incorrectRaw.length;
+          const correctLen = correctRaw.length;
+          let idx = 0;
+          let out = "";
+          let changedLocal = false;
+
+          while (idx < nextCell.length) {
+            const found = nextCell.indexOf(incorrectRaw, idx);
+            if (found === -1) {
+              out += nextCell.slice(idx);
+              break;
+            }
+
+            out += nextCell.slice(idx, found);
+
+            let shouldReplace = true;
+            if (correctLen >= incorrectLen) {
+              const candidate = nextCell.slice(found, found + correctLen);
+              if (candidate === correctRaw) {
+                shouldReplace = false;
+              }
+            }
+
+            if (shouldReplace) {
+              out += correctRaw;
+              changedLocal = true;
+            } else {
+              out += nextCell.slice(found, found + incorrectLen);
+            }
+
+            idx = found + incorrectLen;
+          }
+
+          if (changedLocal) {
+            nextCell = out;
             changed = true;
           }
         });
