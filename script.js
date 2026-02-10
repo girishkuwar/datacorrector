@@ -81,6 +81,24 @@ const CleanarloadingIndicator = document.getElementById(
 );
 let toastTimer;
 
+// Excel import elements
+const excelImportModal = document.getElementById("excelImportModal");
+const excelImportFileName = document.getElementById("excelImportFileName");
+const excelSheetSelect = document.getElementById("excelSheetSelect");
+const excelRowStartInput = document.getElementById("excelRowStart");
+const excelRowEndInput = document.getElementById("excelRowEnd");
+const excelColStartInput = document.getElementById("excelColStart");
+const excelColEndInput = document.getElementById("excelColEnd");
+const excelImportHint = document.getElementById("excelImportHint");
+let excelImportState = null;
+let lastExcelImport = null;
+
+if (excelSheetSelect) {
+  excelSheetSelect.addEventListener("change", () => {
+    updateExcelImportSheet();
+  });
+}
+
 // Blacklist state - stores blacklisted values per column
 let blacklist = {}; // { columnIndex: [values] }
 
@@ -179,6 +197,14 @@ if (window.electronAPI) {
 
   window.electronAPI.onNameMappingsOpen(() => {
     openNameMappingManager();
+  });
+
+  window.electronAPI.onExcelImportOpen(() => {
+    openExcelImport();
+  });
+
+  window.electronAPI.onExcelSaveBack(() => {
+    saveExcelBack();
   });
 }
 
@@ -1061,12 +1087,192 @@ async function saveFileAs() {
   }
 }
 
+async function openExcelImport() {
+  if (!window.electronAPI) {
+    showToast("Excel import only available in Electron app");
+    return;
+  }
+
+  const result = await window.electronAPI.openExcelFile();
+  if (!result || !result.success) {
+    if (result && result.error) {
+      showToast(result.error);
+    }
+    return;
+  }
+
+  excelImportState = {
+    filePath: result.filePath,
+    sheets: Array.isArray(result.sheets) ? result.sheets : []
+  };
+
+  if (excelImportFileName) {
+    const baseName = result.filePath.split("\\").pop() || result.filePath.split("/").pop();
+    excelImportFileName.textContent = baseName || "Selected file";
+  }
+
+  if (excelSheetSelect) {
+    excelSheetSelect.innerHTML = "";
+    excelImportState.sheets.forEach((sheet) => {
+      const opt = document.createElement("option");
+      opt.value = sheet.name;
+      opt.textContent = sheet.name;
+      excelSheetSelect.appendChild(opt);
+    });
+  }
+
+  updateExcelImportSheet();
+  if (excelImportModal) {
+    excelImportModal.style.display = "block";
+  }
+}
+
+function closeExcelImportModal() {
+  if (excelImportModal) {
+    excelImportModal.style.display = "none";
+  }
+}
+
+function updateExcelImportSheet() {
+  if (!excelImportState || !excelImportState.sheets.length) return;
+  const selected = excelSheetSelect ? excelSheetSelect.value : excelImportState.sheets[0].name;
+  const sheet = excelImportState.sheets.find((s) => s.name === selected) || excelImportState.sheets[0];
+  if (!sheet) return;
+
+  const maxRow = Math.max(1, sheet.maxRow || 1);
+  const maxCol = Math.max(1, sheet.maxCol || 1);
+  const headers = Array.isArray(sheet.headers) && sheet.headers.length
+    ? sheet.headers
+    : Array.from({ length: maxCol }, (_, idx) => `Column ${idx + 1}`);
+
+  if (excelRowStartInput) excelRowStartInput.value = 1;
+  if (excelRowEndInput) excelRowEndInput.value = maxRow;
+  populateExcelColumnSelects(headers, maxCol);
+
+  if (excelImportHint) {
+    excelImportHint.textContent = `Sheet has up to ${maxRow} rows and ${maxCol} columns.`;
+  }
+}
+
+function populateExcelColumnSelects(headers, maxCol) {
+  if (!excelColStartInput || !excelColEndInput) return;
+  excelColStartInput.innerHTML = "";
+  excelColEndInput.innerHTML = "";
+
+  for (let i = 0; i < maxCol; i++) {
+    const label = headers[i] || `Column ${i + 1}`;
+    const optStart = document.createElement("option");
+    optStart.value = String(i + 1);
+    optStart.textContent = label;
+    const optEnd = document.createElement("option");
+    optEnd.value = String(i + 1);
+    optEnd.textContent = label;
+    excelColStartInput.appendChild(optStart);
+    excelColEndInput.appendChild(optEnd);
+  }
+
+  excelColStartInput.value = "1";
+  excelColEndInput.value = String(maxCol);
+}
+
+async function confirmExcelImport() {
+  if (!excelImportState) {
+    showToast("No Excel file selected");
+    return;
+  }
+
+  const sheetName = excelSheetSelect ? excelSheetSelect.value : null;
+  const startRow = excelRowStartInput ? parseInt(excelRowStartInput.value, 10) : 1;
+  const endRow = excelRowEndInput ? parseInt(excelRowEndInput.value, 10) : startRow;
+  const startCol = excelColStartInput ? parseInt(excelColStartInput.value, 10) : 1;
+  const endCol = excelColEndInput ? parseInt(excelColEndInput.value, 10) : startCol;
+
+  if (!sheetName) {
+    showToast("Select a sheet");
+    return;
+  }
+  if (!Number.isFinite(startRow) || !Number.isFinite(endRow) || startRow < 1 || endRow < 1) {
+    showToast("Invalid row range");
+    return;
+  }
+  if (!startCol || !endCol) {
+    showToast("Invalid column range");
+    return;
+  }
+
+  showLoading();
+  const result = await window.electronAPI.importExcelRange({
+    filePath: excelImportState.filePath,
+    sheetName,
+    startRow,
+    endRow,
+    startCol,
+    endCol
+  });
+  hideLoading();
+
+  if (!result || !result.success) {
+    showToast(result && result.error ? result.error : "Import failed");
+    return;
+  }
+
+  editor.value = result.csv || "";
+  currentFilePath = null;
+  lastExcelImport = {
+    filePath: excelImportState.filePath,
+    sheetName,
+    startRow,
+    startCol
+  };
+  if (result.fileName) {
+    updateFileName(`Imported: ${result.fileName}`);
+  }
+  renderCSV();
+  closeExcelImportModal();
+  showToast("Excel range imported");
+}
+
+async function saveExcelBack() {
+  if (!window.electronAPI) {
+    showToast("Excel save only available in Electron app");
+    return;
+  }
+  if (!lastExcelImport) {
+    showToast("No Excel import to save back");
+    return;
+  }
+
+  parseCSV();
+  if (!csvData.length) {
+    showToast("Nothing to save");
+    return;
+  }
+
+  showLoading();
+  const result = await window.electronAPI.saveExcelRange({
+    filePath: lastExcelImport.filePath,
+    sheetName: lastExcelImport.sheetName,
+    startRow: lastExcelImport.startRow,
+    startCol: lastExcelImport.startCol,
+    data: csvData
+  });
+  hideLoading();
+
+  if (!result || !result.success) {
+    showToast(result && result.error ? result.error : "Save failed");
+    return;
+  }
+
+  showToast("Excel file updated");
+}
+
 function loadFile(filePath) {
   // This would be called when file is opened via menu
   // The Electron process will trigger this through IPC
 }
 
 function updateFileName(filePath) {
+  if (!fileNameSpan) return;
   if (filePath) {
     const fileName = filePath.split("\\").pop() || filePath.split("/").pop();
     fileNameSpan.textContent = `📄 ${fileName}`;
@@ -2167,45 +2373,31 @@ async function autorepairnames() {
         const cellNfc = String(cell).normalize("NFC");
         let nextCell = cellNfc;
         let changed = false;
+
         inlinePairs.forEach(([incorrectRaw, correctRaw]) => {
           if (!incorrectRaw || incorrectRaw === correctRaw) return;
           if (!nextCell.includes(incorrectRaw)) return;
 
-          const incorrectLen = incorrectRaw.length;
-          const correctLen = correctRaw.length;
-          let idx = 0;
-          let out = "";
+          // Skip replacements inside tokens that already equal the correct word.
+          const parts = nextCell.split(/(\s+)/);
           let changedLocal = false;
-
-          while (idx < nextCell.length) {
-            const found = nextCell.indexOf(incorrectRaw, idx);
-            if (found === -1) {
-              out += nextCell.slice(idx);
-              break;
+          const updated = parts.map((part) => {
+            if (/^\s+$/.test(part)) return part;
+            const stripped = part.replace(
+              /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
+              "",
+            );
+            if (stripped === correctRaw) return part;
+            if (correctRaw.includes(incorrectRaw) && stripped.includes(correctRaw)) {
+              return part;
             }
-
-            out += nextCell.slice(idx, found);
-
-            let shouldReplace = true;
-            if (correctLen >= incorrectLen) {
-              const candidate = nextCell.slice(found, found + correctLen);
-              if (candidate === correctRaw) {
-                shouldReplace = false;
-              }
-            }
-
-            if (shouldReplace) {
-              out += correctRaw;
-              changedLocal = true;
-            } else {
-              out += nextCell.slice(found, found + incorrectLen);
-            }
-
-            idx = found + incorrectLen;
-          }
+            const replaced = part.split(incorrectRaw).join(correctRaw);
+            if (replaced !== part) changedLocal = true;
+            return replaced;
+          });
 
           if (changedLocal) {
-            nextCell = out;
+            nextCell = updated.join("");
             changed = true;
           }
         });

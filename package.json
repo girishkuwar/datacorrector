@@ -20,6 +20,9 @@
     "electron": "latest",
     "electron-builder": "latest"
   },
+  "dependencies": {
+    "xlsx": "^0.18.5"
+  },
   "build": {
     "appId": "com.csveditor.app",
     "productName": "CSV Editor",

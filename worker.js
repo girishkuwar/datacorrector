@@ -99,41 +99,25 @@ function autoRepair(csvData, mappings) {
         if (!incorrectRaw || incorrectRaw === correctRaw) return;
         if (!nextCell.includes(incorrectRaw)) return;
 
-        const incorrectLen = incorrectRaw.length;
-        const correctLen = correctRaw.length;
-        let idx = 0;
-        let out = "";
+        const parts = nextCell.split(/(\s+)/);
         let changedLocal = false;
-
-        while (idx < nextCell.length) {
-          const found = nextCell.indexOf(incorrectRaw, idx);
-          if (found === -1) {
-            out += nextCell.slice(idx);
-            break;
+        const updated = parts.map((part) => {
+          if (/^\s+$/.test(part)) return part;
+          const stripped = part.replace(
+            /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
+            "",
+          );
+          if (stripped === correctRaw) return part;
+          if (correctRaw.includes(incorrectRaw) && stripped.includes(correctRaw)) {
+            return part;
           }
-
-          out += nextCell.slice(idx, found);
-
-          let shouldReplace = true;
-          if (correctLen >= incorrectLen) {
-            const candidate = nextCell.slice(found, found + correctLen);
-            if (candidate === correctRaw) {
-              shouldReplace = false;
-            }
-          }
-
-          if (shouldReplace) {
-            out += correctRaw;
-            changedLocal = true;
-          } else {
-            out += nextCell.slice(found, found + incorrectLen);
-          }
-
-          idx = found + incorrectLen;
-        }
+          const replaced = part.split(incorrectRaw).join(correctRaw);
+          if (replaced !== part) changedLocal = true;
+          return replaced;
+        });
 
         if (changedLocal) {
-          nextCell = out;
+          nextCell = updated.join("");
           changed = true;
         }
       });

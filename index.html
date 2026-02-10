@@ -159,6 +159,46 @@
   </div>
 </div>
 
+<div id="excelImportModal" class="modal">
+  <div class="modal-content excel-import-modal">
+    <div class="modal-header">
+      <h2>Import Excel Range</h2>
+      <button class="modal-close" onclick="closeExcelImportModal()">Close</button>
+    </div>
+    <div class="excel-import-body">
+      <div class="excel-import-row">
+        <div class="excel-import-label">File</div>
+        <div id="excelImportFileName" class="excel-import-value">No file selected</div>
+      </div>
+      <div class="excel-import-row">
+        <label class="excel-import-label" for="excelSheetSelect">Sheet</label>
+        <select id="excelSheetSelect" class="excel-import-input"></select>
+      </div>
+      <div class="excel-import-row">
+        <label class="excel-import-label" for="excelRowStart">Rows</label>
+        <div class="excel-import-range">
+          <input id="excelRowStart" type="number" min="1" class="excel-import-input" value="1">
+          <span class="range-sep">to</span>
+          <input id="excelRowEnd" type="number" min="1" class="excel-import-input" value="1">
+        </div>
+      </div>
+      <div class="excel-import-row">
+        <label class="excel-import-label" for="excelColStart">Columns</label>
+        <div class="excel-import-range">
+          <select id="excelColStart" class="excel-import-input"></select>
+          <span class="range-sep">to</span>
+          <select id="excelColEnd" class="excel-import-input"></select>
+        </div>
+      </div>
+      <div id="excelImportHint" class="excel-import-hint"></div>
+    </div>
+    <div class="excel-import-actions">
+      <button class="cleaner-button" onclick="confirmExcelImport()">Import</button>
+      <button class="cleaner-button" onclick="closeExcelImportModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
 <div id="toast">Copied to clipboard</div>
 
   <script src="script.js"></script>

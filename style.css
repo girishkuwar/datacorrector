@@ -844,6 +844,61 @@ td.found, th.found {
   height: 32px;
 }
 
+.excel-import-modal {
+  width: 680px;
+}
+
+.excel-import-body {
+  display: grid;
+  gap: 12px;
+}
+
+.excel-import-row {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 12px;
+  align-items: center;
+}
+
+.excel-import-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.excel-import-value {
+  font-size: 12px;
+  color: #475569;
+  word-break: break-all;
+}
+
+.excel-import-range {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.excel-import-input {
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 12px;
+  width: 100%;
+  max-width: 140px;
+}
+
+.excel-import-hint {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.excel-import-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+
 .mapping-toolbar {
   display: flex;
   gap: 8px;
@@ -1196,6 +1251,21 @@ body[data-theme="dark"] .nc-correct-items span {
 
 body[data-theme="dark"] .modal-close,
 body[data-theme="dark"] .nm-search-clear {
+  background: #111623;
+  border: 1px solid #2a2f36;
+  color: #e5e7eb;
+}
+
+body[data-theme="dark"] .excel-import-label {
+  color: #e2e8f0;
+}
+
+body[data-theme="dark"] .excel-import-value,
+body[data-theme="dark"] .excel-import-hint {
+  color: #94a3b8;
+}
+
+body[data-theme="dark"] .excel-import-input {
   background: #111623;
   border: 1px solid #2a2f36;
   color: #e5e7eb;

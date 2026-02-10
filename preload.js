@@ -59,5 +59,26 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   onNameMappingsOpen: (callback) => {
     ipcRenderer.on('nameMappings:open', callback);
+  },
+
+  // Excel import
+  openExcelFile: async () => {
+    return ipcRenderer.invoke('excel:openFile');
+  },
+
+  importExcelRange: async (payload) => {
+    return ipcRenderer.invoke('excel:importRange', payload);
+  },
+
+  saveExcelRange: async (payload) => {
+    return ipcRenderer.invoke('excel:saveRange', payload);
+  },
+
+  onExcelImportOpen: (callback) => {
+    ipcRenderer.on('excel:importOpen', callback);
+  },
+
+  onExcelSaveBack: (callback) => {
+    ipcRenderer.on('excel:saveBack', callback);
   }
 });

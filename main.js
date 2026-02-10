@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Menu, ipcMain, dialog, globalShortcut } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const XLSX = require('xlsx');
 
 let mainWindow;
 
@@ -107,6 +108,20 @@ function createMenu() {
               currentFilePath = filePath;
               mainWindow.webContents.send('file:loaded', { content, filePath });
             }
+          }
+        },
+        {
+          label: 'Import Excel File',
+          accelerator: 'CmdOrCtrl+Shift+O',
+          click: () => {
+            mainWindow.webContents.send('excel:importOpen');
+          }
+        },
+        {
+          label: 'Save Back to Excel',
+          accelerator: 'CmdOrCtrl+Shift+S',
+          click: () => {
+            mainWindow.webContents.send('excel:saveBack');
           }
         },
         {
@@ -283,4 +298,155 @@ ipcMain.handle('dialog:saveFileAs', async (event, content) => {
     return { success: true, filePath: currentFilePath };
   }
   return { success: false };
+});
+
+ipcMain.handle('excel:openFile', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    properties: ['openFile'],
+    filters: [
+      { name: 'Excel Files', extensions: ['xlsx', 'xls', 'xlsm', 'xlsb'] },
+      { name: 'All Files', extensions: ['*'] }
+    ]
+  });
+
+  if (result.canceled || result.filePaths.length === 0) {
+    return { success: false };
+  }
+
+  const filePath = result.filePaths[0];
+  try {
+    const workbook = XLSX.readFile(filePath, { cellDates: false });
+    const sheets = workbook.SheetNames.map((name) => {
+      const sheet = workbook.Sheets[name];
+      const ref = sheet ? sheet['!ref'] : null;
+      if (!ref) {
+        return { name, maxRow: 0, maxCol: 0, headers: [] };
+      }
+      const range = XLSX.utils.decode_range(ref);
+      const rows = XLSX.utils.sheet_to_json(sheet, {
+        header: 1,
+        raw: false,
+        defval: ''
+      });
+      const headerRow = rows[0] || [];
+      const maxCol = range.e.c + 1;
+      const headers = Array.from({ length: maxCol }, (_, idx) => {
+        const value = headerRow[idx];
+        return value === undefined || value === null || String(value).trim() === ''
+          ? `Column ${idx + 1}`
+          : String(value);
+      });
+      return {
+        name,
+        maxRow: range.e.r + 1,
+        maxCol,
+        headers
+      };
+    });
+    return { success: true, filePath, sheets };
+  } catch (error) {
+    return { success: false, error: error.message || 'Failed to read Excel file' };
+  }
+});
+
+ipcMain.handle('excel:importRange', async (event, payload) => {
+  try {
+    const filePath = payload && payload.filePath;
+    const sheetName = payload && payload.sheetName;
+    let startRow = payload && payload.startRow;
+    let endRow = payload && payload.endRow;
+    let startCol = payload && payload.startCol;
+    let endCol = payload && payload.endCol;
+
+    if (!filePath || !sheetName) {
+      return { success: false, error: 'Missing file or sheet' };
+    }
+
+    const workbook = XLSX.readFile(filePath, { cellDates: false });
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet || !sheet['!ref']) {
+      return { success: false, error: 'Sheet has no data' };
+    }
+
+    const range = XLSX.utils.decode_range(sheet['!ref']);
+    const maxRow = range.e.r + 1;
+    const maxCol = range.e.c + 1;
+
+    startRow = Math.max(1, parseInt(startRow, 10) || 1);
+    endRow = Math.max(1, parseInt(endRow, 10) || maxRow);
+    startCol = Math.max(1, parseInt(startCol, 10) || 1);
+    endCol = Math.max(1, parseInt(endCol, 10) || maxCol);
+
+    if (startRow > endRow) {
+      const tmp = startRow;
+      startRow = endRow;
+      endRow = tmp;
+    }
+    if (startCol > endCol) {
+      const tmp = startCol;
+      startCol = endCol;
+      endCol = tmp;
+    }
+
+    const rows = XLSX.utils.sheet_to_json(sheet, {
+      header: 1,
+      raw: false,
+      defval: ''
+    });
+
+    const csvLines = [];
+    for (let r = startRow - 1; r <= endRow - 1 && r < rows.length; r++) {
+      const row = rows[r] || [];
+      const values = [];
+      for (let c = startCol - 1; c <= endCol - 1; c++) {
+        const rawValue = row[c] === undefined || row[c] === null ? '' : String(row[c]);
+        const cleaned = rawValue.replace(/\r?\n/g, ' ').trim();
+        values.push(cleaned);
+      }
+      csvLines.push(values.join(', '));
+    }
+
+    return {
+      success: true,
+      csv: csvLines.join('\n'),
+      fileName: path.basename(filePath)
+    };
+  } catch (error) {
+    return { success: false, error: error.message || 'Failed to import Excel range' };
+  }
+});
+
+ipcMain.handle('excel:saveRange', async (event, payload) => {
+  try {
+    const filePath = payload && payload.filePath;
+    const sheetName = payload && payload.sheetName;
+    const startRow = payload && payload.startRow;
+    const startCol = payload && payload.startCol;
+    const data = payload && payload.data;
+
+    if (!filePath || !sheetName) {
+      return { success: false, error: 'Missing file or sheet' };
+    }
+    if (!Array.isArray(data) || data.length === 0) {
+      return { success: false, error: 'No data to save' };
+    }
+
+    const workbook = XLSX.readFile(filePath, { cellDates: false });
+    const sheet = workbook.Sheets[sheetName];
+    if (!sheet) {
+      return { success: false, error: 'Sheet not found' };
+    }
+
+    const safeStartRow = Math.max(1, parseInt(startRow, 10) || 1);
+    const safeStartCol = Math.max(1, parseInt(startCol, 10) || 1);
+
+    XLSX.utils.sheet_add_aoa(sheet, data, {
+      origin: { r: safeStartRow - 1, c: safeStartCol - 1 }
+    });
+
+    XLSX.writeFile(workbook, filePath);
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message || 'Failed to save Excel file' };
+  }
 });
