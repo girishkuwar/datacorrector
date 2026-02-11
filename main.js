@@ -5,12 +5,22 @@ const XLSX = require('xlsx');
 
 let mainWindow;
 
+if (process.platform === 'win32') {
+  // Ensure Windows taskbar uses our app identity and icon
+  app.setAppUserModelId('com.namecorrector.app');
+}
+
 function createWindow() {
+  const iconPath = process.platform === 'win32'
+    ? path.join(__dirname, 'logo.ico')
+    : path.join(__dirname, 'logo.png');
+
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 800,
     minHeight: 600,
+    icon: iconPath,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,

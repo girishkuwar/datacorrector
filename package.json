@@ -1,7 +1,7 @@
 {
-  "name": "csv-editor",
+  "name": "name-corrector",
   "version": "1.0.0",
-  "description": "Advanced CSV Editor with filtering, editing, and drag-drop support",
+  "description": "Name Corrector with filtering, editing, and drag-drop support",
   "main": "main.js",
   "homepage": "./",
   "scripts": {
@@ -24,8 +24,9 @@
     "xlsx": "^0.18.5"
   },
   "build": {
-    "appId": "com.csveditor.app",
-    "productName": "CSV Editor",
+    "appId": "com.namecorrector.app",
+    "productName": "Name Corrector",
+    "icon": "logo.ico",
     "directories": {
       "output": "dist"
     },
@@ -36,9 +37,12 @@
       "style.css",
       "script.js",
       "worker.js",
+      "logo.ico",
+      "logo.png",
       "data.csv"
     ],
     "win": {
+      "icon": "logo.ico",
       "target": [
         {
           "target": "nsis",
@@ -54,12 +58,18 @@
         }
       ]
     },
+    "mac": {
+      "icon": "logo.png"
+    },
+    "linux": {
+      "icon": "logo.png"
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "CSV Editor"
+      "shortcutName": "Name Corrector"
     }
   }
 }
