@@ -253,6 +253,96 @@ function createMenu() {
 // IPC Handlers for file operations
 let currentFilePath = null;
 
+function splitMappingAliases(value) {
+  if (Array.isArray(value)) {
+    return value.map((v) => String(v || '').trim()).filter(Boolean);
+  }
+  if (value === undefined || value === null) return [];
+  return String(value)
+    .split(/\r?\n|,|;|\|/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function normalizeNameMappings(input) {
+  const map = new Map();
+
+  const upsert = (correctNameRaw, incorrectRaw) => {
+    const correctName = String(correctNameRaw || '').trim();
+    if (!correctName) return;
+    if (!map.has(correctName)) {
+      map.set(correctName, new Set());
+    }
+    const bucket = map.get(correctName);
+    splitMappingAliases(incorrectRaw).forEach((alias) => {
+      if (alias && alias !== correctName) bucket.add(alias);
+    });
+  };
+
+  if (Array.isArray(input)) {
+    input.forEach((item) => {
+      if (Array.isArray(item)) {
+        if (item.length === 0) return;
+        upsert(item[0], item.slice(1));
+        return;
+      }
+
+      if (!item || typeof item !== 'object') return;
+      const correctName =
+        item.correct_name ??
+        item.correctName ??
+        item.correct ??
+        item['Correct name'] ??
+        item['correct name'];
+      const incorrectNames =
+        item.incorrect_names ??
+        item.incorrectNames ??
+        item.incorrect ??
+        item.aliases ??
+        item['Incorrect names'] ??
+        item['incorrect names'];
+      upsert(correctName, incorrectNames);
+    });
+  } else if (input && typeof input === 'object') {
+    Object.entries(input).forEach(([correctName, aliases]) => {
+      upsert(correctName, aliases);
+    });
+  }
+
+  return Array.from(map.entries()).map(([correct_name, aliasSet]) => ({
+    correct_name,
+    incorrect_names: Array.from(aliasSet)
+  }));
+}
+
+function mappingsFromSheetRows(rows) {
+  if (!Array.isArray(rows)) return [];
+
+  const nonEmptyRows = rows.filter((row) =>
+    Array.isArray(row) && row.some((cell) => String(cell || '').trim() !== '')
+  );
+  if (!nonEmptyRows.length) return [];
+
+  const firstRow = nonEmptyRows[0].map((cell) => String(cell || '').trim().toLowerCase());
+  const correctCol = firstRow.findIndex((h) => /correct/.test(h));
+  const incorrectCol = firstRow.findIndex((h) => /incorrect|alias/.test(h));
+  const hasHeader = correctCol !== -1 || incorrectCol !== -1;
+
+  if (hasHeader) {
+    const data = nonEmptyRows.slice(1).map((row) => ({
+      correct_name: correctCol >= 0 ? row[correctCol] : row[0],
+      incorrect_names: incorrectCol >= 0 ? row[incorrectCol] : row.slice(1)
+    }));
+    return normalizeNameMappings(data);
+  }
+
+  const data = nonEmptyRows.map((row) => ({
+    correct_name: row[0],
+    incorrect_names: row.slice(1)
+  }));
+  return normalizeNameMappings(data);
+}
+
 ipcMain.handle('dialog:openFile', async () => {
   const result = await dialog.showOpenDialog(mainWindow, {
     properties: ['openFile'],
@@ -308,6 +398,54 @@ ipcMain.handle('dialog:saveFileAs', async (event, content) => {
     return { success: true, filePath: currentFilePath };
   }
   return { success: false };
+});
+
+ipcMain.handle('nameMappings:importFile', async (event, filePath) => {
+  try {
+    if (!filePath || typeof filePath !== 'string') {
+      return { success: false, error: 'No file selected' };
+    }
+    if (!fs.existsSync(filePath)) {
+      return { success: false, error: 'File not found' };
+    }
+
+    const ext = path.extname(filePath).toLowerCase();
+    let mappings = [];
+
+    if (ext === '.json') {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      const parsed = JSON.parse(content);
+      mappings = normalizeNameMappings(parsed);
+    } else if (['.xlsx', '.xls', '.xlsm', '.xlsb', '.csv', '.txt'].includes(ext)) {
+      const workbook = XLSX.readFile(filePath, { cellDates: false });
+      const firstSheetName = workbook.SheetNames[0];
+      const sheet = firstSheetName ? workbook.Sheets[firstSheetName] : null;
+      const rows = sheet
+        ? XLSX.utils.sheet_to_json(sheet, {
+            header: 1,
+            raw: false,
+            defval: ''
+          })
+        : [];
+      mappings = mappingsFromSheetRows(rows);
+    } else {
+      return {
+        success: false,
+        error: 'Unsupported file type. Use JSON, CSV, XLSX, or XLS.'
+      };
+    }
+
+    if (!Array.isArray(mappings) || mappings.length === 0) {
+      return { success: false, error: 'No valid mappings found in file' };
+    }
+
+    return { success: true, mappings };
+  } catch (error) {
+    return {
+      success: false,
+      error: error && error.message ? error.message : 'Failed to import mappings'
+    };
+  }
 });
 
 ipcMain.handle('excel:openFile', async () => {

@@ -2275,6 +2275,175 @@ function nmReloadMappings() {
   nmRenderMappings(nmLoadMappingsArray());
 }
 
+function nmExportMappings() {
+  const mappings = nmCollectMappings();
+  if (mappings.length === 0) {
+    showToast("No mappings to export");
+    return;
+  }
+  const dataStr =
+    "data:text/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(mappings, null, 2));
+  const dlAnchor = document.createElement("a");
+  dlAnchor.setAttribute("href", dataStr);
+  dlAnchor.setAttribute("download", "name_mappings.json");
+  document.body.appendChild(dlAnchor);
+  dlAnchor.click();
+  dlAnchor.remove();
+  showToast("Name mappings exported");
+}
+
+function nmSplitAliases(raw) {
+  if (Array.isArray(raw)) {
+    return raw.map((v) => String(v || "").trim()).filter(Boolean);
+  }
+  if (raw === undefined || raw === null) return [];
+  return String(raw)
+    .split(/\r?\n|,|;|\|/)
+    .map((v) => v.trim())
+    .filter(Boolean);
+}
+
+function nmNormalizeImportedMappings(input) {
+  const map = new Map();
+
+  const upsert = (correctRaw, incorrectRaw) => {
+    const correct = String(correctRaw || "").trim();
+    if (!correct) return;
+    if (!map.has(correct)) map.set(correct, new Set());
+    const bucket = map.get(correct);
+    nmSplitAliases(incorrectRaw).forEach((alias) => {
+      if (alias && alias !== correct) bucket.add(alias);
+    });
+  };
+
+  if (Array.isArray(input)) {
+    input.forEach((item) => {
+      if (Array.isArray(item)) {
+        if (!item.length) return;
+        upsert(item[0], item.slice(1));
+        return;
+      }
+      if (!item || typeof item !== "object") return;
+      upsert(
+        item.correct_name ?? item.correctName ?? item.correct ?? item["Correct name"],
+        item.incorrect_names ?? item.incorrectNames ?? item.incorrect ?? item.aliases ?? item["Incorrect names"],
+      );
+    });
+  } else if (input && typeof input === "object") {
+    Object.entries(input).forEach(([correct, incorrect]) => upsert(correct, incorrect));
+  }
+
+  return Array.from(map.entries()).map(([correct_name, set]) => ({
+    correct_name,
+    incorrect_names: Array.from(set),
+  }));
+}
+
+function nmParseMappingsFromCsvText(content) {
+  const rows = String(content || "")
+    .split(/\r?\n/)
+    .map((line) => line.split(",").map((cell) => cell.trim()))
+    .filter((row) => row.some(Boolean));
+
+  if (!rows.length) return [];
+
+  const header = rows[0].map((h) => h.toLowerCase());
+  const correctIdx = header.findIndex((h) => h.includes("correct"));
+  const incorrectIdx = header.findIndex((h) => h.includes("incorrect") || h.includes("alias"));
+  const hasHeader = correctIdx >= 0 || incorrectIdx >= 0;
+
+  const dataRows = hasHeader ? rows.slice(1) : rows;
+  const mapped = dataRows.map((row) => ({
+    correct_name: correctIdx >= 0 ? row[correctIdx] : row[0],
+    incorrect_names: incorrectIdx >= 0 ? row[incorrectIdx] : row.slice(1),
+  }));
+
+  return nmNormalizeImportedMappings(mapped);
+}
+
+function nmImportMappings(event) {
+  const file = event && event.target && event.target.files
+    ? event.target.files[0]
+    : null;
+
+  if (!file) {
+    const picker = document.createElement("input");
+    picker.type = "file";
+    picker.accept = ".json,.csv,.txt,.xlsx,.xls,.xlsm,.xlsb";
+    picker.addEventListener("change", nmImportMappings, { once: true });
+    picker.click();
+    return;
+  }
+
+  const resetTarget = () => {
+    if (event && event.target) event.target.value = "";
+  };
+
+  const ext = (file.name.split(".").pop() || "").toLowerCase();
+
+  if (window.electronAPI && typeof window.electronAPI.importNameMappingsFile === "function" && file.path) {
+    window.electronAPI.importNameMappingsFile(file.path)
+      .then((result) => {
+        if (!result || !result.success) {
+          showToast(result && result.error ? result.error : "Error importing mapping file");
+          return;
+        }
+        const normalized = nmNormalizeImportedMappings(result.mappings);
+        if (!normalized.length) {
+          showToast("No valid mappings found");
+          return;
+        }
+        nmRenderMappings(normalized);
+        showToast("Name mappings imported");
+      })
+      .catch(() => {
+        showToast("Error importing mapping file");
+      })
+      .finally(resetTarget);
+    return;
+  }
+
+  if (["xlsx", "xls", "xlsm", "xlsb"].includes(ext)) {
+    showToast("Excel mapping import is available in Electron app");
+    resetTarget();
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const content = e && e.target ? e.target.result : "";
+      let normalized = [];
+      if (ext === "json") {
+        normalized = nmNormalizeImportedMappings(JSON.parse(content));
+      } else {
+        normalized = nmParseMappingsFromCsvText(content);
+      }
+      if (!normalized.length) {
+        showToast("Invalid mapping file format");
+        return;
+      }
+      nmRenderMappings(normalized);
+      showToast("Name mappings imported");
+    } catch {
+      showToast("Error reading mapping file");
+    } finally {
+      resetTarget();
+    }
+  };
+
+  reader.onerror = () => {
+    showToast("Error reading mapping file");
+    resetTarget();
+  };
+
+  reader.readAsText(file);
+}
+
+
+
+
 function nmApplySearch() {
   const input = document.getElementById("nm-search-input");
   const query = input ? input.value.trim().toLowerCase() : "";

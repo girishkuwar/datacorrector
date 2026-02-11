@@ -61,6 +61,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('nameMappings:open', callback);
   },
 
+  importNameMappingsFile: async (filePath) => {
+    return ipcRenderer.invoke('nameMappings:importFile', filePath);
+  },
+
   // Excel import
   openExcelFile: async () => {
     return ipcRenderer.invoke('excel:openFile');
