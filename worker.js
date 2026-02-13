@@ -1,6 +1,12 @@
+const ZERO_WIDTH_RE = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
+const TOKEN_SEP_RE = /([\s\u200B\u200C\u200D\u2060\uFEFF]+)/;
+const DUP_COMBINING_MARK_RE = /(\p{M})\1+/gu;
+
 function normalizeName(name) {
   return String(name)
     .normalize("NFC")
+    .replace(ZERO_WIDTH_RE, "")
+    .replace(DUP_COMBINING_MARK_RE, (_m, mark) => mark)
     .toLowerCase()
     .replace(/[^\p{L}\p{M}]/gu, "")
     .trim();
@@ -99,10 +105,10 @@ function autoRepair(csvData, mappings) {
         if (!incorrectRaw || incorrectRaw === correctRaw) return;
         if (!nextCell.includes(incorrectRaw)) return;
 
-        const parts = nextCell.split(/(\s+)/);
+        const parts = nextCell.split(TOKEN_SEP_RE);
         let changedLocal = false;
         const updated = parts.map((part) => {
-          if (/^\s+$/.test(part)) return part;
+          if (TOKEN_SEP_RE.test(part)) return part;
           const stripped = part.replace(
             /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
             "",

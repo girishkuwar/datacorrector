@@ -1640,6 +1640,9 @@ let ncOriginalLines = [];
 let ncGroups = [];
 let ncReplacements = {};
 let ncTargetRowIndices = [];
+const NC_ZERO_WIDTH_RE = /[\u200B\u200C\u200D\u2060\uFEFF]/g;
+const NC_TOKEN_SEP_RE = /([\s\u200B\u200C\u200D\u2060\uFEFF]+)/;
+const NC_DUP_COMBINING_MARK_RE = /(\p{M})\1+/gu;
 
 function openNameCleanerForColumn(colIndex) {
   ncColumnIndex = colIndex;
@@ -1668,6 +1671,8 @@ function closeNameCleaner() {
 function ncNormalize(name) {
   return name
     .normalize("NFC")
+    .replace(NC_ZERO_WIDTH_RE, "")
+    .replace(NC_DUP_COMBINING_MARK_RE, (_m, mark) => mark)
     .toLowerCase()
     .replace(/[^\p{L}\p{M}]/gu, "")
     .trim();
@@ -2548,10 +2553,10 @@ async function autorepairnames() {
           if (!nextCell.includes(incorrectRaw)) return;
 
           // Skip replacements inside tokens that already equal the correct word.
-          const parts = nextCell.split(/(\s+)/);
+          const parts = nextCell.split(NC_TOKEN_SEP_RE);
           let changedLocal = false;
           const updated = parts.map((part) => {
-            if (/^\s+$/.test(part)) return part;
+            if (NC_TOKEN_SEP_RE.test(part)) return part;
             const stripped = part.replace(
               /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu,
               "",
